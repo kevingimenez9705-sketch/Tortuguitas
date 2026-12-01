@@ -258,27 +258,32 @@
     return THEME.base; // blue, purple, green, navy...
   }
 
-  let ALTAS, CUMPL;
-  if (member && member.selectors.length) {
-    const set = new Set(member.selectors);
-    ALTAS = DATA.altas.filter(r => set.has(r.selector));
-  } else if (member) {
-    ALTAS = [];
-  } else {
-    ALTAS = DATA.altas;
-  }
-  // CUMPL se rearma cuando llega el cumplimiento en vivo de El Dojo (cargarCumplimientoVivo)
-  function aplicarCumplimiento() {
-    if (member && member.selectors.length) {
-      const set = new Set(member.selectors);
-      CUMPL = DATA.cumplimiento.filter(r => set.has(r.selector));
-    } else {
-      CUMPL = member ? [] : DATA.cumplimiento;
-    }
+  // Se rearma cuando llegan los meses en vivo de El Dojo (vivo.js: cumplimiento desde
+  // nov 2026, altas desde dic 2026).
+  const VIVO = window.DatosVivos ? window.DatosVivos.estado : { cumpl: false, altas: false };
+  let ALTAS, CUMPL, CUMPL_MONTHS = [], ALL_MONTHS = [], YEARS = [];
+  function aplicarDatos() {
+    const set = member && member.selectors.length ? new Set(member.selectors) : null;
+    ALTAS = set ? DATA.altas.filter(r => set.has(r.selector)) : member ? [] : DATA.altas;
+    CUMPL = set ? DATA.cumplimiento.filter(r => set.has(r.selector)) : member ? [] : DATA.cumplimiento;
     CUMPL_MONTHS = [...new Set(CUMPL.map(r => r.mes))].sort();
+    // Meses del período: los de las altas y los del cumplimiento (el mes en curso puede
+    // tener vacantes antes de la primera alta), así "Mes actual" es el mes donde vamos.
+    ALL_MONTHS = [...new Set(ALTAS.map(r => r.mes).concat(CUMPL_MONTHS))].sort();
+    YEARS = [...new Set(ALL_MONTHS.map(m => m.slice(0, 4)))];
   }
-  let CUMPL_MONTHS = [];
-  aplicarCumplimiento();
+  aplicarDatos();
+
+  // Cumplimiento de 2024 y 2025: solo el promedio anual del equipo (no hay detalle por
+  // mes ni por selector). Se usa cuando el período cae entero en uno de esos años.
+  const CUMPL_ANUAL = { '2024': 0.76, '2025': 0.82 };
+  function cumplAnual(months) {
+    if (member || !months.length) return null;
+    const y = months[0].slice(0, 4);
+    if (!(y in CUMPL_ANUAL) || months.some(m => !m.startsWith(y + '-'))) return null;
+    if (CUMPL_MONTHS.some(m => months.includes(m))) return null;
+    return { anio: y, pct: CUMPL_ANUAL[y] };
+  }
 
   // Mapa de zonas: es contexto general del equipo, así que solo se muestra
   // en el panel sin filtrar (Kevin). En la vista de un integrante se oculta
@@ -415,8 +420,6 @@
     }).join('');
   }
 
-  const ALL_MONTHS = [...new Set(ALTAS.map(r => r.mes))].sort();
-
   // Meses de cumplimiento a usar para un período seleccionado: intersección
   // con los meses que realmente tienen datos de cumplimiento cargados: si el
   // filtro de altas no tiene equivalente en cumplimiento, se muestra el rango
@@ -478,7 +481,8 @@
     const rankCumplimiento = renderCumplimiento(months);
     renderHeroBadges(rankVolumen, rankPresentismo, rankCumplimiento);
 
-    document.getElementById('fuenteNote').textContent = 'Fuente: ' + DATA.fuente;
+    document.getElementById('fuenteNote').textContent = 'Fuente: ' + DATA.fuente
+      + (VIVO.altas ? ` · desde ${monthLabel(VIVO.ALTAS_DESDE)}: altas en vivo de El Dojo (vacantes en COMUNICADO)` : '');
   }
 
   // Insignias del hero: en qué puesto queda el integrante (dentro de todo el
@@ -582,11 +586,12 @@
     // Antes usaba CUMPL entero sin filtrar por período: el KPI quedaba fijo
     // sin importar el filtro de meses elegido. Ahora usa el mismo rango de
     // meses (con el mismo fallback) que el ranking de abajo (renderCumplimiento).
-    const cumMonths = activeCumMonths(months);
+    const anual = cumplAnual(months);
+    const cumMonths = anual ? [] : activeCumMonths(months);
     const cumplRows = CUMPL.filter(r => cumMonths.includes(r.mes));
     const totalEnv = cumplRows.reduce((a, r) => a + (r.enviados || 0), 0);
     const totalVac = cumplRows.reduce((a, r) => a + (r.total || 0), 0);
-    const cumplProm = pct(totalEnv, totalVac);
+    const cumplProm = anual ? anual.pct : pct(totalEnv, totalVac);
 
     // Tendencia mes a mes de cada KPI, para la mini línea de la tarjeta.
     const porMes = (fn) => months.map(m => fn(altasF.filter(r => r.mes === m)));
@@ -609,12 +614,15 @@
       ? `${monthLabel(ultMes)} es el ${pctEntero(altasF.filter(r => r.mes === ultMes).length, total)} del total` : '';
     const ultCum = cumMonths[cumMonths.length - 1];
     const vacUlt = cumplRows.filter(r => r.mes === ultCum).reduce((a, r) => a + (r.total || 0), 0);
-    const subCumpl = cumMonths.length > 1 && totalVac
+    const subCumpl = anual ? `Promedio anual ${anual.anio} · sin detalle por mes`
+      : cumMonths.length > 1 && totalVac
       ? `${monthLabel(ultCum)} es el ${pctEntero(vacUlt, totalVac)} de las vacantes` : 'Enviados / vacantes totales';
+    // Sin dato de presentismo en el período (p. ej. el mes en curso, que llega de El Dojo): S/D, no 0%.
+    const fmtPres = (x) => (conDato.length ? fmtPct(x) : 'S/D');
 
     const kpis = [
       { key: 'altas', label: 'ALTAS TOTALES', num: total, fmt: fmtInt, sub: subAltas, cls: 'c-blue', trend: trendAltas },
-      { key: 'presentismo', label: 'PRESENTISMO DÍA 1', num: pct(presentes, conDato.length), fmt: fmtPct, sub: `${fmtInt(noPresentados)} no presentados`, cls: 'c-green', trend: trendPresentismo },
+      { key: 'presentismo', label: 'PRESENTISMO DÍA 1', num: pct(presentes, conDato.length), fmt: fmtPres, sub: conDato.length ? `${fmtInt(noPresentados)} no presentados` : 'Sin dato de presentismo en el período', cls: 'c-green', trend: trendPresentismo },
       { key: 'sabores', label: 'SABORES EXPRESS', num: sabores, fmt: fmtInt, sub: `${fmtPct(pct(sabores, total))} del total`, cls: 'c-blue', trend: trendSabores },
       { key: 'extremas', label: 'HAMBURGUESAS EXTREMAS', num: extremas, fmt: fmtInt, sub: `${fmtPct(pct(extremas, total))} del total`, cls: 'c-blue', trend: trendExtremas },
       { key: 'cumplimiento', label: 'CUMPLIMIENTO PROMEDIO', num: cumplProm, fmt: fmtPct, sub: subCumpl, cls: 'c-purple', trend: trendCumpl },
@@ -650,7 +658,7 @@
   function renderPesoMeses(months, altasF) {
     const box = document.getElementById('pesoMeses');
     if (!box) return;
-    const cumMonths = activeCumMonths(months);
+    const cumMonths = cumplAnual(months) ? [] : activeCumMonths(months);
     const filas = [
       { titulo: 'Altas', meses: months, n: (m) => altasF.filter(r => r.mes === m).length },
       { titulo: 'Vacantes (cumplimiento)', meses: cumMonths,
@@ -695,7 +703,7 @@
     // de los % mensuales, que da otro número.
     const conDato = altasF.filter(r => r.presente !== null);
     const avg = round1(100 - pct(conDato.filter(r => r.presente).length, conDato.length) * 100);
-    Charts.line('chartNoPresentados', months.map(monthLabel), data, { color: col('blue'), suffix: '%', avg });
+    Charts.line('chartNoPresentados', months.map(monthLabel), data, { color: col('blue'), suffix: '%', avg, insights: conDato.length > 0 });
   }
 
   function topN(rows, keyFn, n = 5) {
@@ -724,7 +732,6 @@
   // una tabla de totales. La variación compara solo los mismos meses del año
   // anterior, para que un año en curso (p. ej. 2026 hasta octubre) no se
   // compare contra 12 meses. Sin color de "bien/mal": más altas no es mejor.
-  const YEARS = [...new Set(ALL_MONTHS.map(m => m.slice(0, 4)))];
   function renderAnios() {
     const tabla = document.getElementById('aniosTabla');
     if (!tabla) return;
@@ -748,7 +755,15 @@
     });
     Charts.multiLine('chartAnios', MES_ABBR, datasets);
 
-    tabla.innerHTML = `<thead><tr><th>Año</th><th>Altas</th><th>Sabores</th><th>Extremas</th><th>Prom./mes</th><th>vs. año ant.</th></tr></thead><tbody>` +
+    // Cumplimiento del año: enviados / vacantes de los meses cargados; 2024 y 2025 solo
+    // tienen el promedio anual del equipo (CUMPL_ANUAL).
+    const cumplDeAnio = (y) => {
+      const rows = CUMPL.filter(r => r.mes.startsWith(y + '-'));
+      const tot = rows.reduce((a, r) => a + (r.total || 0), 0);
+      if (tot) return fmtPct(pct(rows.reduce((a, r) => a + (r.enviados || 0), 0), tot));
+      return !member && CUMPL_ANUAL[y] != null ? fmtPct(CUMPL_ANUAL[y]) : '—';
+    };
+    tabla.innerHTML = `<thead><tr><th>Año</th><th>Altas</th><th>Sabores</th><th>Extremas</th><th>Prom./mes</th><th>Cumplimiento</th><th>vs. año ant.</th></tr></thead><tbody>` +
       YEARS.slice().reverse().map(y => {
         const rows = porAnio.get(y);
         const mm = mesesDe(y);
@@ -774,13 +789,15 @@
           <td>${fmtInt(rows.filter(r => r.marca === 'Sabores').length)}</td>
           <td>${fmtInt(rows.filter(r => r.marca === 'Extremas').length)}</td>
           <td>${fmtInt(Math.round(rows.length / Math.max(1, mm.length)))}</td>
+          <td>${cumplDeAnio(y)}</td>
           <td class="var">${varTxt}${varSub ? `<small>${varSub}</small>` : ''}</td>
         </tr>`;
       }).join('') + '</tbody>';
 
     const desc = document.getElementById('aniosDesc');
     if (desc) desc.textContent = 'La variación compara los mismos meses del año anterior.' +
-      (YEARS.includes('2024') ? ' 2024 y Ene–Abr 2025 salen de la planilla de rotación.' : '');
+      (YEARS.includes('2024') ? ' 2024 y Ene–Abr 2025 salen de la planilla de rotación.' : '') +
+      (!member ? ' Cumplimiento de 2024 y 2025: promedio anual del equipo.' : '');
   }
 
   // ---------- Piccola (apartado, solo panel general) ----------
@@ -836,29 +853,17 @@
     return { rankVolumen: rankOrder, rankPresentismo: order2 };
   }
 
-  // Cumplimiento en vivo: desde nov 2026 (cuando arrancó el portal) lo trae El Dojo con
-  // rpc/cumplimiento_vivo (vacantes del portal por semana y selector + semanas de la planilla
-  // cumplimiento_planilla). Reemplaza esos meses de data.js; si no responde, queda data.js.
-  const CUMPL_VIVO_DESDE = '2026-11';
-  let cumplVivo = false;
-  async function cargarCumplimientoVivo() {
-    if (!window.SB) return;
-    try {
-      const filas = await window.SB.pedir('rpc/cumplimiento_vivo', { desde: CUMPL_VIVO_DESDE });
-      if (!Array.isArray(filas) || !filas.length) return;
-      DATA.cumplimiento = DATA.cumplimiento.filter(r => r.mes < CUMPL_VIVO_DESDE).concat(filas.map(f => ({
-        mes: f.mes, semana: f.semana, selector: f.selector, cumplimiento: Number(f.cumplimiento) || 0,
-        enviados: f.enviados, restantes: f.restantes, total: f.total,
-      })));
-      cumplVivo = true;
-      aplicarCumplimiento();
-      render();
-    } catch (e) {
-      console.warn('Cumplimiento en vivo (El Dojo):', e.message || e);
-    }
-  }
-
   function renderCumplimiento(months) {
+    const anual = cumplAnual(months);
+    if (anual) {
+      // 2024 / 2025: un solo número del año para todo el equipo.
+      const cumplDesc = document.getElementById('cumplDesc');
+      if (cumplDesc) cumplDesc.textContent = `${anual.anio}: ${fmtPct(anual.pct)} de cumplimiento promedio del equipo · sin detalle por mes ni por selector`;
+      Charts.line('chartCumplimientoMes', [anual.anio], [round1(anual.pct * 100)], { color: col('purple'), suffix: '%', insights: false });
+      document.getElementById('rankCumplimiento').innerHTML =
+        `<li class="rank-vacio"><span class="name">Sin detalle por selector en ${anual.anio}</span></li>`;
+      return [];
+    }
     const cumMonths = activeCumMonths(months);
 
     const rangeLabel = cumMonths.length
@@ -866,7 +871,7 @@
       : 'sin datos';
     const cumplDesc = document.getElementById('cumplDesc');
     if (cumplDesc) cumplDesc.textContent = `Enviados vs. vacantes totales · datos disponibles solo para ${rangeLabel}`
-      + (cumplVivo ? ` · desde ${monthLabel(CUMPL_VIVO_DESDE)}, en vivo de El Dojo` : '');
+      + (VIVO.cumpl ? ` · desde ${monthLabel(VIVO.CUMPL_DESDE)}, en vivo de El Dojo` : '');
 
     const cumF = CUMPL.filter(r => cumMonths.includes(r.mes));
 
@@ -912,7 +917,7 @@
   // ---------- Toolbar ----------
   function buildMonthsPicker() {
     const el = document.getElementById('monthsPicker');
-    el.innerHTML = ALL_MONTHS.map(m => `<span class="m-chip" data-m="${m}">${monthLabel(m)}</span>`).join('');
+    el.innerHTML = ALL_MONTHS.map(m => `<span class="m-chip${customSelected.has(m) ? ' sel' : ''}" data-m="${m}">${monthLabel(m)}</span>`).join('');
     el.querySelectorAll('.m-chip').forEach(chip => {
       chip.addEventListener('click', () => {
         const m = chip.dataset.m;
@@ -924,11 +929,13 @@
   }
 
   // Un botón por año con datos ("Todo 2025"), antes de "Meses específicos...".
+  // Se vuelve a armar cuando llegan los meses en vivo (puede aparecer un año nuevo).
   function buildYearChips() {
+    document.querySelectorAll('#toolbar .chip[data-period^="anio:"]').forEach(b => b.remove());
     const custom = document.querySelector('#toolbar .chip[data-period="custom"]');
     for (const y of YEARS) {
       const b = document.createElement('button');
-      b.className = 'chip';
+      b.className = 'chip' + (periodType === 'anio:' + y ? ' active' : '');
       b.dataset.period = 'anio:' + y;
       b.textContent = 'Todo ' + y;
       custom.before(b);
@@ -936,21 +943,21 @@
   }
 
   function initToolbar() {
-    const chips = document.querySelectorAll('#toolbar .chip[data-period]');
-    chips.forEach(chip => {
-      chip.addEventListener('click', () => {
-        chips.forEach(c => c.classList.remove('active'));
-        chip.classList.add('active');
-        periodType = chip.dataset.period;
-        document.getElementById('monthsPicker').classList.toggle('open', periodType === 'custom');
-        if (periodType === 'custom' && customSelected.size === 0) {
-          ALL_MONTHS.slice(-6).forEach(m => customSelected.add(m));
-          document.querySelectorAll('#monthsPicker .m-chip').forEach(c => {
-            if (customSelected.has(c.dataset.m)) c.classList.add('sel');
-          });
-        }
-        render();
-      });
+    const toolbar = document.getElementById('toolbar');
+    toolbar.addEventListener('click', (e) => {
+      const chip = e.target.closest('.chip[data-period]');
+      if (!chip) return;
+      toolbar.querySelectorAll('.chip[data-period]').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      periodType = chip.dataset.period;
+      document.getElementById('monthsPicker').classList.toggle('open', periodType === 'custom');
+      if (periodType === 'custom' && customSelected.size === 0) {
+        ALL_MONTHS.slice(-6).forEach(m => customSelected.add(m));
+        document.querySelectorAll('#monthsPicker .m-chip').forEach(c => {
+          if (customSelected.has(c.dataset.m)) c.classList.add('sel');
+        });
+      }
+      render();
     });
     document.querySelector('#toolbar .chip[data-period="12"]').classList.add('active');
   }
@@ -977,7 +984,15 @@
   render();
   renderAnios();
   initScrollReveal();
-  cargarCumplimientoVivo();
+  // Meses en vivo de El Dojo (vivo.js): se rearman meses, botones de año y gráficos.
+  if (window.DatosVivos) window.DatosVivos.listo.then((est) => {
+    if (!est.cumpl && !est.altas) return;
+    aplicarDatos();
+    buildMonthsPicker();
+    buildYearChips();
+    render();
+    renderAnios();
+  });
 
   // Botón "Resumen de tu año" (resumen.js): solo lee los mismos datos.
   if (window.ResumenAnual) {
@@ -992,6 +1007,9 @@
       avatar: person.avatar,
       tortuga: person.tortuga,
       comp: (window.COMPETENCIAS_DATA && window.COMPETENCIAS_DATA[MIEMBRO_KEY || 'kevin']) || null,
+      // Foto de cada selector para el ranking del resumen
+      fotos: Object.assign({ Emiliano: 'images/emiliano-pravato.jpg' }, ...Object.values(MEMBER_MAP)
+        .filter(m => m.avatar && m.selectors.length === 1).map(m => ({ [m.selectors[0]]: m.avatar }))),
     });
   }
 })();
