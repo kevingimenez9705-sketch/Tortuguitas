@@ -1007,6 +1007,9 @@
       avatar: person.avatar,
       tortuga: person.tortuga,
       comp: (window.COMPETENCIAS_DATA && window.COMPETENCIAS_DATA[MIEMBRO_KEY || 'kevin']) || null,
+      // Foto de cada selector para el ranking del resumen
+      fotos: Object.assign({ Emiliano: 'images/emiliano-pravato.jpg' }, ...Object.values(MEMBER_MAP)
+        .filter(m => m.avatar && m.selectors.length === 1).map(m => ({ [m.selectors[0]]: m.avatar }))),
     });
   }
 })();

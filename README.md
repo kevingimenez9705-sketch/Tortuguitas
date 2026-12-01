@@ -78,3 +78,5 @@ Excel `informe_anual` (hoja "informe anual" para altas, hoja "cumplimiento" para
 - "Mes actual" es el mes en curso aunque todavía tenga pocas altas. Si El Dojo no responde, queda `data.js`.
 
 **Cumplimiento 2024 y 2025**: solo el promedio anual del equipo (2024: 76%, 2025: 82%; `CUMPL_ANUAL` en `app.js`), sin detalle por mes ni por selector. Se muestra con "Todo 2024" / "Todo 2025" y en la comparación por año.
+
+**Resumen de tu año** (`resumen.js`): las fotos de regionales y zonales son las mismas del Mapa de equipos de El Dojo (repo de fotos, por nombre y marca: `hex-nombre.png/.jpg` para Extremas, `sabores-nombre.jpg` para Sabores); si no hay foto quedan las iniciales. Logos de marca en `images/logo-sabores.png`, `logo-extremas.png` y `logo-mania.png` (copiados de El Dojo). Incluye una slide de cumplimiento del año y el ranking con la foto de cada selector.

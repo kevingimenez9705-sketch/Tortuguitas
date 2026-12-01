@@ -60,6 +60,29 @@ window.ResumenAnual = (() => {
   }
   const medal = (i) => (i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`);
 
+  // Fotos de regionales y zonales: las mismas que usa El Dojo (Mapa de equipos), por nombre y
+  // marca (Extremas: hex-nombre.png o .jpg · Sabores: sabores-nombre.jpg). Si no hay foto quedan
+  // las iniciales (open() prueba la siguiente opción y, si no hay ninguna, saca la imagen).
+  const FOTOS_BASE = 'https://raw.githubusercontent.com/kevingimenez9705-sketch/ascensos-/main/assets/photos/';
+  const slug = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const iniciales = (n) => String(n || '').trim().split(/\s+/).map(w => w[0] || '').slice(0, 2).join('').toUpperCase();
+  function foto(nombre, marca, cls = '') {
+    const sl = slug(nombre);
+    const urls = !sl || sl.startsWith('sin-') ? [] : marca === 'Extremas'
+      ? [`hex-${sl}.png`, `hex-${sl}.jpg`, `sabores-${sl}.jpg`]
+      : [`sabores-${sl}.jpg`, `hex-${sl}.png`, `hex-${sl}.jpg`];
+    return `<span class="wr-face ${cls}"><span>${esc(iniciales(nombre))}</span>${urls.length
+      ? `<img src="${FOTOS_BASE}${urls[0]}" data-otras="${urls.slice(1).join('|')}" alt="" referrerpolicy="no-referrer" />` : ''}</span>`;
+  }
+  // Foto de un selector del equipo (ctx.fotos) o sus iniciales.
+  const fotoSel = (ctx, n, cls = '') => (ctx.fotos && ctx.fotos[n]
+    ? `<span class="wr-face ${cls}"><img src="${esc(ctx.fotos[n])}" alt="" /></span>`
+    : `<span class="wr-face ${cls}"><span>${esc(iniciales(n))}</span></span>`);
+  // Logos de marca (Empanada Manía es un local de Sabores con marca propia).
+  const LOGOS = { Sabores: 'images/logo-sabores.png', Extremas: 'images/logo-extremas.png', Mania: 'images/logo-mania.png' };
+  const logoDe = (marca, local = '') => (/MANIA/i.test(local) ? LOGOS.Mania : LOGOS[marca] || LOGOS.Sabores);
+
   // ---------- Números del año ----------
   function compute(ctx) {
     const D = ctx.data;
@@ -77,6 +100,12 @@ window.ResumenAnual = (() => {
     const activeMonths = perMonth.filter(([, n]) => n > 0).length;
 
     const conDato = mine.filter(r => r.presente !== null);
+    // Marca predominante de cada regional / zonal / local: elige su foto o su logo.
+    const conMarca = (pares, key) => pares.filter(([n]) => n).map(([n, v]) => {
+      const rows = mine.filter(r => r[key] === n);
+      const ext = rows.filter(r => r.marca === 'Extremas').length;
+      return [n, v, ext > rows.length - ext ? 'Extremas' : 'Sabores'];
+    });
     const sabores = mine.filter(r => r.marca === 'Sabores').length;
     const extremas = mine.filter(r => r.marca === 'Extremas').length;
 
@@ -103,13 +132,15 @@ window.ResumenAnual = (() => {
       best,
       activeMonths,
       avgMonth: Math.round(mine.length / Math.max(1, activeMonths)),
-      regionales: countBy(mine, r => r.regional).slice(0, 4),
-      locales: countBy(mine, r => r.local).slice(0, 5),
-      zonales: countBy(mine, r => r.zonal).slice(0, 3),
+      regionales: conMarca(countBy(mine, r => r.regional), 'regional').slice(0, 4),
+      locales: conMarca(countBy(mine, r => r.local), 'local').slice(0, 5),
+      zonales: conMarca(countBy(mine, r => r.zonal), 'zonal').slice(0, 3),
       sabores,
       extremas,
-      presentismo: pct(conDato.filter(r => r.presente).length, conDato.length),
+      // Sin dato de presentismo en el año (p. ej. quien solo tiene meses de El Dojo): null = S/D.
+      presentismo: conDato.length ? pct(conDato.filter(r => r.presente).length, conDato.length) : null,
       cumplimiento: mineCum.length ? pct(sum(mineCum, 'enviados'), sum(mineCum, 'total')) : null,
+      cumEnv: sum(mineCum, 'enviados'), cumTot: sum(mineCum, 'total'),
       single,
       rankPres, rankCum,
       posPres: pos(rankPres), posCum: pos(rankCum),
@@ -187,14 +218,15 @@ window.ResumenAnual = (() => {
       bg: ['#00d4a4', '#064e3b'],
       html: `
         <div class="wr-top-copy">
+          <div class="wr-anim" style="--d:.05s">${foto(s.regionales[0][0], s.regionales[0][2], 'wr-face--lg')}</div>
           <p class="wr-anim wr-kicker" style="--d:.1s">${who ? 'Regional del año' : 'Tu regional del año'}</p>
           <h2 class="wr-anim wr-title" style="--d:.25s">${esc(titleCase(s.regionales[0][0]))}</h2>
           <p class="wr-anim wr-lead" style="--d:.4s">El regional con el que más altas ${who ? `concretó ${who}` : 'concretaste'}: <b>${fmtInt(s.regionales[0][1])}</b> altas.</p>
         </div>
-        <ul class="wr-band wr-band--light">
-          ${s.regionales.map(([n, v], i) => `
+        <ul class="wr-band wr-band--light wr-band--faces">
+          ${s.regionales.map(([n, v, m], i) => `
             <li class="wr-anim" style="--d:${(0.5 + i * 0.12).toFixed(2)}s">
-              <span>${i + 1}</span><b>${esc(titleCase(n))}</b>
+              <span>${i + 1}</span>${foto(n, m)}<b>${esc(titleCase(n))}</b>
               <span class="wr-band-bar"><i style="--w:${v / maxR * 100}%;--d:${(0.65 + i * 0.12).toFixed(2)}s"></i></span>
               <small>${fmtInt(v)}</small>
             </li>`).join('')}
@@ -211,10 +243,10 @@ window.ResumenAnual = (() => {
           <p class="wr-anim wr-lead" style="--d:.4s">El local donde más altas ${who ? `concretó ${who}` : 'concretaste'}: <b>${fmtInt(s.locales[0][1])}</b> altas.</p>
         </div>
         <ol class="wr-playlist">
-          ${s.locales.map(([n, v], i) => `
+          ${s.locales.map(([n, v, m], i) => `
             <li class="wr-anim" style="--d:${0.6 + i * 0.12}s">
               <span class="wr-track-n">${i + 1}</span>
-              <span class="wr-cover" style="--hue:${(i * 57 + 200) % 360}">${esc(n.slice(0, 1))}</span>
+              <span class="wr-cover wr-cover--logo"><img src="${logoDe(m, n)}" alt="${esc(m)}" /></span>
               <span class="wr-track"><b>${esc(titleCase(n))}</b><small>${fmtInt(v)} altas</small></span>
               ${i === 0 ? '<span class="wr-top1">★ #1</span>' : ''}
             </li>`).join('')}
@@ -229,10 +261,10 @@ window.ResumenAnual = (() => {
       html: `
         <div class="wr-center">
           <p class="wr-anim wr-kicker" style="--d:.1s">${who ? 'Zonal del año' : 'Tu zonal del año'}</p>
-          <div class="wr-anim wr-artist" style="--d:.3s">${esc(z1[0].split(' ').map(w => w[0]).slice(0, 2).join(''))}</div>
+          <div class="wr-anim wr-artist" style="--d:.3s">${foto(z1[0], z1[2], 'wr-face--fill')}</div>
           <h2 class="wr-anim wr-title" style="--d:.5s">${esc(titleCase(z1[0]))}</h2>
           <p class="wr-anim wr-lead" style="--d:.7s"><b>${fmtInt(z1[1])}</b> altas trabajando juntos.</p>
-          ${zRest.length ? `<p class="wr-anim wr-small" style="--d:1s">Le siguen: ${zRest.map(([n]) => esc(titleCase(n))).join(' y ')}.</p>` : ''}
+          ${zRest.length ? `<p class="wr-anim wr-small wr-siguen" style="--d:1s">Le siguen: ${zRest.map(([n, v, m]) => `<span>${foto(n, m, 'wr-face--sm')}${esc(titleCase(n))}</span>`).join(' y ')}.</p>` : ''}
         </div>`,
     });
 
@@ -249,14 +281,14 @@ window.ResumenAnual = (() => {
           <p class="wr-anim wr-lead" style="--d:.4s">El <b>${fmtPct(top[1])}</b> de ${who ? `las altas ${de}` : 'tus altas'} fue para ${top[0]}.</p>
         </div>
         <div class="wr-bubbles">
-          <div class="wr-bubble" style="--s:${0.45 + pS * 0.55};--d:.6s"><b>${fmtPct(pS)}</b><span>Sabores</span></div>
-          <div class="wr-bubble wr-bubble--alt" style="--s:${0.45 + pE * 0.55};--d:.8s"><b>${fmtPct(pE)}</b><span>Extremas</span></div>
+          <div class="wr-bubble" style="--s:${0.45 + pS * 0.55};--d:.6s"><img src="${LOGOS.Sabores}" alt="" /><b>${fmtPct(pS)}</b><span>Sabores</span></div>
+          <div class="wr-bubble wr-bubble--alt" style="--s:${0.45 + pE * 0.55};--d:.8s"><img src="${LOGOS.Extremas}" alt="" /><b>${fmtPct(pE)}</b><span>Extremas</span></div>
         </div>`,
     });
 
-    // 8. Presentismo día 1
+    // 8. Presentismo día 1 (si el año tiene dato) y cumplimiento
     const R = 70, C = 2 * Math.PI * R;
-    slides.push({
+    if (s.presentismo != null) slides.push({
       bg: ['#7b2ff7', '#12063a'],
       html: `
         <div class="wr-center">
@@ -266,6 +298,18 @@ window.ResumenAnual = (() => {
             <span data-count="${s.presentismo}" data-fmt="pct">0%</span>
           </div>
           <p class="wr-anim wr-lead" style="--d:.7s">De ${who ? `las altas ${de}` : 'tus altas'}, el <b>${fmtPct(s.presentismo)}</b> se presentó el primer día.</p>
+        </div>`,
+    });
+    if (s.cumplimiento != null) slides.push({
+      bg: ['#3a86ff', '#12063a'],
+      html: `
+        <div class="wr-center">
+          <p class="wr-anim wr-kicker" style="--d:.1s">Cumplimiento del año</p>
+          <div class="wr-anim wr-ring" style="--d:.3s">
+            <svg viewBox="0 0 160 160"><circle cx="80" cy="80" r="${R}" class="wr-ring-bg"/><circle cx="80" cy="80" r="${R}" class="wr-ring-fg" style="--c:${C};--off:${C * (1 - s.cumplimiento)}"/></svg>
+            <span data-count="${s.cumplimiento}" data-fmt="pct">0%</span>
+          </div>
+          <p class="wr-anim wr-lead" style="--d:.7s">${who ? `${cap(who)} envió` : 'Enviaste'} <b>${fmtInt(s.cumEnv)}</b> de <b>${fmtInt(s.cumTot)}</b> vacantes en el año.</p>
         </div>`,
     });
 
@@ -298,10 +342,10 @@ window.ResumenAnual = (() => {
             <p class="wr-anim wr-kicker" style="--d:.1s">${team ? 'Tu equipo' : 'El grupo'}</p>
             <h2 class="wr-anim wr-title" style="--d:.25s">Ranking de cumplimiento</h2>
           </div>
-          <ul class="wr-band">
+          <ul class="wr-band wr-band--faces">
             ${s.ranking.map(([n, v], i) => `
               <li class="wr-anim" style="--d:${0.45 + i * 0.12}s">
-                <span>${medal(i)}</span><b>${window.EX_EQUIPO && window.EX_EQUIPO.has(n) ? '🪦 ' : ''}${esc(n)}</b>
+                <span>${medal(i)}</span>${fotoSel(ctx, n)}<b>${window.EX_EQUIPO && window.EX_EQUIPO.has(n) ? '🪦 ' : ''}${esc(n)}</b>
                 <span class="wr-band-bar"><i style="--w:${v * 100}%;--d:${(0.6 + i * 0.12).toFixed(2)}s"></i></span>
                 <small>${fmtPct(v)}</small>
               </li>`).join('')}
@@ -351,10 +395,11 @@ window.ResumenAnual = (() => {
     const cells = [
       ['Altas', fmtInt(s.total)],
       ['Mejor mes', cap(MESES[+s.best[0].slice(5) - 1])],
-      ['Local', titleCase(s.locales[0][0])],
-      ['Zonal', titleCase(z1[0])],
-      ['Marca', top[0] === 'Sabores Express' ? 'Sabores' : 'Extremas'],
-      ['Presentismo', fmtPct(s.presentismo)],
+      ['Local', titleCase(s.locales[0][0]), false, `<img class="wr-logo-xs" src="${logoDe(s.locales[0][2], s.locales[0][0])}" alt="" />`],
+      ['Zonal', titleCase(z1[0]), false, foto(z1[0], z1[2], 'wr-face--xs')],
+      ['Marca', top[0] === 'Sabores Express' ? 'Sabores' : 'Extremas', false,
+        `<img class="wr-logo-xs" src="${top[0] === 'Sabores Express' ? LOGOS.Sabores : LOGOS.Extremas}" alt="" />`],
+      ['Presentismo', s.presentismo != null ? fmtPct(s.presentismo) : 'S/D'],
     ];
     if (s.cumplimiento != null) cells.push(['Cumplimiento', fmtPct(s.cumplimiento)]);
     // Celdas de ancho completo: el aura (arriba) y la última si quedó sola.
@@ -373,7 +418,7 @@ window.ResumenAnual = (() => {
             <div class="wr-card-grid">
               ${cells.map(([k, v, wide, icon], i) => `<div class="wr-anim${wide ? ' wr-wide' : ''}" style="--d:${(0.3 + i * 0.08).toFixed(2)}s"><small>${k}</small><b>${icon || ''}${esc(v)}</b></div>`).join('')}
             </div>
-            <div class="wr-card-foot">Las Tortuguitas Ninja · Selección · ${s.rangeLabel}</div>
+            <div class="wr-card-foot"><img src="images/logo-gastro.png" alt="" />Las Tortuguitas Ninja · Selección · ${s.rangeLabel}</div>
           </div>
           <div class="wr-final-actions wr-anim" style="--d:.9s">
             <button type="button" class="wr-pill" data-act="restart">↺ Ver de nuevo</button>
@@ -673,6 +718,12 @@ window.ResumenAnual = (() => {
         </div>
         <div class="wr-tap" aria-hidden="true"></div>
       </div>`;
+    // Foto que no existe: se prueba la siguiente; sin ninguna, quedan las iniciales.
+    root.querySelectorAll('img[data-otras]').forEach(img => img.addEventListener('error', () => {
+      const otras = img.dataset.otras ? img.dataset.otras.split('|') : [];
+      if (otras.length) { img.dataset.otras = otras.slice(1).join('|'); img.src = FOTOS_BASE + otras[0]; }
+      else img.remove();
+    }));
     document.body.appendChild(root);
     document.body.classList.add('wr-open');
 
@@ -724,7 +775,7 @@ window.ResumenAnual = (() => {
 
   // ctx: { key (agustina, kevin...: tema musical y aura), data,
   //        selectors (null = todo el equipo), name, label, color,
-  //        avatar, tortuga, comp }
+  //        avatar, tortuga, comp, fotos (selector → foto) }
   function init(ctx) {
     ctxRef = ctx;
     if (!compute(ctx)) return; // sin altas en el año: no hay resumen
