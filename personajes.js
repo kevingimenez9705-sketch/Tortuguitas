@@ -620,6 +620,21 @@ $('#pjPeriodo').addEventListener('change', (e) => {
   else if (paradaActiva && !panel.hidden) abrirPanel(paradaActiva);
 });
 
+// Meses en vivo de El Dojo (vivo.js: cumplimiento desde nov 2026, altas desde dic 2026):
+// cuando llegan, se recalcula lo que está en pantalla.
+window.DatosVivos?.listo.then((est) => {
+  if (!est.cumpl && !est.altas) return;
+  if (actual && !mundoEl.hidden) {
+    datos = calcular(actual, periodo);
+    pintarEtiquetas();
+    if (mundoEl.classList.contains('pj--plano')) modoPlano();
+    else if (!holo.hidden) pintarTerminal();
+    else if (paradaActiva && !panel.hidden) abrirPanel(paradaActiva);
+  } else if (!pantalla.hidden) {
+    previsualizar(indice, false);
+  }
+});
+
 function pintarNav() {
   navParadas.innerHTML = PARADAS.map((p) => `
     <button class="pj-parada-btn${p.id === 'cementerio' ? ' pj-cem-btn' : ''}" type="button" data-id="${p.id}"><span aria-hidden="true">${p.icono}</span>${esc(p.titulo)}</button>`).join('');
