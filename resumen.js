@@ -75,6 +75,13 @@ window.ResumenAnual = (() => {
     return `<span class="wr-face ${cls}"><span>${esc(iniciales(nombre))}</span>${urls.length
       ? `<img src="${FOTOS_BASE}${urls[0]}" data-otras="${urls.slice(1).join('|')}" alt="" referrerpolicy="no-referrer" />` : ''}</span>`;
   }
+  // Nombres que el Excel escribe distinto que El Dojo: se usan los de El Dojo (así encuentran su
+  // foto y no se parten en dos cuando el año mezcla las dos fuentes).
+  const NOMBRE_DOJO = {
+    'FERNANDO BOUSI': 'FERNANDO BUOSI', 'FRANCO PEDRAZA': 'FRANCO PEDRAZZA',
+    'LESLEY DUGARTE': 'LESLEY DUARTE', 'MARIANELLA MAZZEO': 'MARIANELA MAZZEO',
+  };
+  const nombreDojo = (n) => { const k = String(n || '').trim().toUpperCase(); return NOMBRE_DOJO[k] || k; };
   // Foto de un selector del equipo (ctx.fotos) o sus iniciales.
   const fotoSel = (ctx, n, cls = '') => (ctx.fotos && ctx.fotos[n]
     ? `<span class="wr-face ${cls}"><img src="${esc(ctx.fotos[n])}" alt="" /></span>`
@@ -101,8 +108,8 @@ window.ResumenAnual = (() => {
 
     const conDato = mine.filter(r => r.presente !== null);
     // Marca predominante de cada regional / zonal / local: elige su foto o su logo.
-    const conMarca = (pares, key) => pares.filter(([n]) => n).map(([n, v]) => {
-      const rows = mine.filter(r => r[key] === n);
+    const conMarca = (key, keyFn = (r) => r[key]) => countBy(mine, keyFn).filter(([n]) => n).map(([n, v]) => {
+      const rows = mine.filter(r => keyFn(r) === n);
       const ext = rows.filter(r => r.marca === 'Extremas').length;
       return [n, v, ext > rows.length - ext ? 'Extremas' : 'Sabores'];
     });
@@ -132,9 +139,9 @@ window.ResumenAnual = (() => {
       best,
       activeMonths,
       avgMonth: Math.round(mine.length / Math.max(1, activeMonths)),
-      regionales: conMarca(countBy(mine, r => r.regional), 'regional').slice(0, 4),
-      locales: conMarca(countBy(mine, r => r.local), 'local').slice(0, 5),
-      zonales: conMarca(countBy(mine, r => r.zonal), 'zonal').slice(0, 3),
+      regionales: conMarca('regional', r => nombreDojo(r.regional)).slice(0, 4),
+      locales: conMarca('local').slice(0, 5),
+      zonales: conMarca('zonal', r => nombreDojo(r.zonal)).slice(0, 3),
       sabores,
       extremas,
       // Sin dato de presentismo en el año (p. ej. quien solo tiene meses de El Dojo): null = S/D.
