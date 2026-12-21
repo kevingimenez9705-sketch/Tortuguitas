@@ -881,7 +881,7 @@
         ${sub ? `<div class="sr-met-sub">${sub}</div>` : ''}
       </div>`;
     el.innerHTML = filas.map((f, i) => {
-      const c = colorFor(f.s);
+      const c = THEME.base;
       const sem = f.semanas ? f.altas / f.semanas : 0;
       const cub = pct(f.vac - f.faltan, f.vac);
       const rech = pct(f.rz, f.rz + f.altasRech);
@@ -890,10 +890,10 @@
         <div class="sr-head"><span class="sr-dot"></span><span class="sr-name">${nombreSel(f.s)}</span></div>
         <div class="sr-big">${num(f.altas)}<small>altas</small></div>
         <div class="sr-ctx">${f.vac ? `${num(f.vac)} vacantes · ${num(f.faltan)} sin cubrir` : 'Sin vacantes en el período'}</div>
-        ${barra('Altas por semana', f.semanas ? dec(sem) : '—', sem / maxSem * 100, c, f.semanas ? `${f.semanas} semanas con vacantes` : '', eq.sem / maxSem * 100)}
-        ${barra('Cubiertas', f.vac ? fmtPct(cub) : '—', cub * 100, 'var(--green)', '', eq.cub * 100)}
-        ${barra('Rechazo zonal', hayRech && f.altasRech + f.rz ? fmtPct(rech) : '—', rech * 100, 'var(--orange)', hayRech ? `${num(f.rz)} rechazos` : '', hayRech ? eq.rech * 100 : null)}
-        ${barra('Fuera de plazo', f.cp ? fmtPct(fuera) : '—', fuera * 100, 'var(--red)', f.cp ? `${num(f.fuera)} de ${num(f.cp)} altas` : '', f.cp ? eq.fuera * 100 : null)}
+        ${barra('Altas por semana', f.semanas ? dec(sem) : '—', sem / maxSem * 100, THEME.base, f.semanas ? `${f.semanas} semanas con vacantes` : '', eq.sem / maxSem * 100)}
+        ${barra('Cubiertas', f.vac ? fmtPct(cub) : '—', cub * 100, THEME.light, '', eq.cub * 100)}
+        ${barra('Rechazo zonal', hayRech && f.altasRech + f.rz ? fmtPct(rech) : '—', rech * 100, THEME.light, hayRech ? `${num(f.rz)} rechazos` : '', hayRech ? eq.rech * 100 : null)}
+        ${barra('Fuera de plazo', f.cp ? fmtPct(fuera) : '—', fuera * 100, THEME.base, f.cp ? `${num(f.fuera)} de ${num(f.cp)} altas` : '', f.cp ? eq.fuera * 100 : null)}
       </div>`;
     }).join('') || '<p class="desc">Sin datos en el período.</p>';
     const desc = document.getElementById('selResumenDesc');
