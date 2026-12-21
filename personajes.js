@@ -114,7 +114,28 @@ const GESTOS = {
   cinco: { e: '✋', t: '¡Chocá los cinco!', corto: 'Choque', tecla: '2' },
   cafe: { e: '☕', t: '¿Vamos por un café?', corto: 'Café', tecla: '3' },
   bien: { e: '🎉', t: '¡Bien ahí!', corto: '¡Bien!', tecla: '4' },
+  // Emotes: se hacen aunque estés solo en la azotea (el cuerpo baila, aplaude…).
+  baile: { e: '💃', t: '¡A bailar!', corto: 'Bailar', tecla: '8', emote: true },
+  aplauso: { e: '👏', t: '¡Aplausos!', corto: 'Aplaudir', tecla: '9', emote: true },
+  pensar: { e: '🤔', t: 'Mmm… déjame pensar', corto: 'Pensar', tecla: '0', emote: true },
+  siesta: { e: '😴', t: 'Zzz…', corto: 'Siesta', tecla: '', emote: true },
 };
+const DURA_EMOTE = 3;
+
+// Fechas especiales del equipo: cumpleaños (MM-DD) e ingreso (AAAA-MM-DD).
+// Completar con los datos reales; vacío = no se festeja. Con ?cumple=agustina
+// o ?aniversario=rafael se puede probar.
+const FECHAS_EQUIPO = {
+  kevin: { cumple: '', ingreso: '' },
+  agustin: { cumple: '', ingreso: '' },
+  agustina: { cumple: '', ingreso: '' },
+  rafael: { cumple: '', ingreso: '' },
+  gustavo: { cumple: '', ingreso: '' },
+  albana: { cumple: '', ingreso: '' },
+};
+
+// Coleccionables: CV dorados escondidos en la azotea (se guardan en este navegador).
+const COLECCION = [[-9.9, -10.0], [10.0, -10.0], [9.9, 10.0], [-2.3, 10.0], [-10.0, 0.4], [10.0, -3.6], [3.0, -9.9], [-7.4, 9.8]];
 
 // Lo que se tira en la azotea (art: para el aviso "te tiró una pizza").
 const TIROS = {
@@ -288,8 +309,85 @@ const Sonido = (() => {
     cuenta: (ya) => tono(ya ? 880 : 440, ya ? 0.3 : 0.12, { tipo: 'square', vol: 0.03 }),
     susto: () => { tono(620, 0.9, { tipo: 'sawtooth', vol: 0.03, hasta: 70 }); tono(300, 0.9, { tipo: 'triangle', vol: 0.03, hasta: 50, en: 0.05 }); },
     escape: () => [392, 523, 659, 784, 1047].forEach((f, i) => tono(f, 0.16, { tipo: 'triangle', en: i * 0.09, vol: 0.04 })),
+    palma: (en = 0) => tono(1800, 0.05, { tipo: 'square', vol: 0.02, en, hasta: 600 }),
+    junto: () => [784, 1047, 1319].forEach((f, i) => tono(f, 0.12, { tipo: 'triangle', en: i * 0.06, vol: 0.045 })),
     get activo() { return activo; },
     alternar() { activo = !activo; guardar('pj-sonido', activo ? 'si' : 'no'); return activo; },
+  };
+})();
+
+// Música de fondo de la azotea: lo-fi tranquilo generado en el navegador
+// (acordes, bajo, platillo suave y alguna nota suelta). Se apaga con 🎵.
+const Musica = (() => {
+  const BPM = 76, BEAT = 60 / BPM;
+  const ACORDES = [[220, 261.63, 329.63, 392], [146.83, 174.61, 220, 261.63], [196, 246.94, 293.66, 349.23], [130.81, 164.81, 196, 246.94]];
+  const ESCALA = [523.25, 587.33, 659.25, 783.99, 880];
+  let ctx = null, master = null, ruido = null, timer = 0, sig = 0, paso = 0, sonando = false;
+  let activa = leer('pj-musica') !== 'no';
+  function nota(f, t0, dur, { tipo = 'triangle', vol = 0.012, ataque = 0.08 } = {}) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = tipo;
+    o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + ataque);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(master);
+    o.start(t0);
+    o.stop(t0 + dur + 0.05);
+  }
+  function platillo(t0, vol) {
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = ruido;
+    f.type = 'highpass';
+    f.frequency.value = 7000;
+    g.gain.setValueAtTime(vol, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.08);
+    s.connect(f).connect(g).connect(master);
+    s.start(t0);
+    s.stop(t0 + 0.1);
+  }
+  function programar() {
+    while (sig < ctx.currentTime + 0.4) {
+      const acorde = ACORDES[Math.floor(paso / 8) % ACORDES.length];
+      const ocho = paso % 8;
+      if (ocho === 0) acorde.forEach((f) => nota(f, sig, BEAT * 4, { vol: 0.009, ataque: 0.4 }));
+      if (ocho === 0 || ocho === 4) nota(acorde[0] / 2, sig, BEAT * 1.6, { tipo: 'sine', vol: 0.03, ataque: 0.02 });
+      platillo(sig + (ocho % 2 ? BEAT / 6 : 0), ocho % 2 ? 0.006 : 0.004); // un poco de swing
+      if (Math.random() < 0.22) nota(ESCALA[Math.floor(Math.random() * ESCALA.length)], sig, BEAT * 0.9, { tipo: 'sine', vol: 0.008, ataque: 0.01 });
+      sig += BEAT / 2;
+      paso++;
+    }
+  }
+  function arrancar() {
+    if (sonando || !activa) return;
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      if (!master) {
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 2200;
+        master = ctx.createGain();
+        master.gain.value = 0.9;
+        master.connect(lp).connect(ctx.destination);
+        ruido = ctx.createBuffer(1, ctx.sampleRate * 0.1, ctx.sampleRate);
+        const d = ruido.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      ctx.resume();
+      sig = ctx.currentTime + 0.1;
+      sonando = true;
+      timer = setInterval(programar, 120);
+    } catch (e) { /* sin audio */ }
+  }
+  function parar() {
+    clearInterval(timer);
+    sonando = false;
+  }
+  return {
+    arrancar, parar,
+    get activa() { return activa; },
+    alternar() { activa = !activa; guardar('pj-musica', activa ? 'si' : 'no'); activa ? arrancar() : parar(); return activa; },
   };
 })();
 
@@ -592,6 +690,7 @@ function entrarAlMundo(m, con3d) {
     pintarEtiquetas();
     $('#pjJoy').hidden = !tactil;
     $('#pjGestos').hidden = false;
+    Musica.arrancar();
     if (!ayudaMostrada) {
       ayudaMostrada = true;
       ayuda.textContent = tactil ? 'Mové el joystick o tocá el piso para caminar · tocá 🍕 para tirar' : 'Caminá con las flechas o WASD · clic en el piso · espacio para tirar 🍕';
@@ -612,6 +711,7 @@ function cambiarA(m) {
 }
 
 function volverASeleccion() {
+  Musica.parar();
   Mundo.salirCementerio();
   Mundo.pausar();
   cerrarPanel();
@@ -1161,20 +1261,20 @@ const alAzar = (lista) => lista[Math.floor(Math.random() * lista.length)];
 /* ───────────── Objetos de cada parada ───────────── */
 
 // Cartel plano con texto pintado (carteles, números del podio, neones).
-function cartelito(texto, w, h, { color = '#ffffff', fondo = null, brillo = null, fuente = 'bold 120px "Bungee", "Arial Black", sans-serif', px = 256 } = {}) {
+function cartelito(texto, w, h, { color = '#ffffff', fondo = null, brillo = null, px = 512 } = {}) {
   const lienzo = document.createElement('canvas');
   lienzo.width = px;
   lienzo.height = Math.round((px * h) / w);
   const c = lienzo.getContext('2d');
   if (fondo) { c.fillStyle = fondo; c.fillRect(0, 0, lienzo.width, lienzo.height); }
-  c.font = fuente;
+  c.font = `bold ${Math.round(lienzo.height * 0.7)}px "Bungee", "Arial Black", sans-serif`; // la letra sigue el alto del cartel
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   if (brillo) { c.shadowColor = brillo; c.shadowBlur = 16; }
   c.fillStyle = color;
   // Achica la letra hasta que entre.
   let k = 1;
-  while (c.measureText(texto).width * k > lienzo.width * 0.9 && k > 0.2) k -= 0.05;
+  while (c.measureText(texto).width * k > lienzo.width * 0.9 && k > 0.06) k -= 0.02;
   c.setTransform(k, 0, 0, k, lienzo.width / 2 * (1 - k), lienzo.height / 2 * (1 - k));
   c.fillText(texto, lienzo.width / 2, lienzo.height / 2 + 4);
   const tex = new T.CanvasTexture(lienzo);
@@ -1485,6 +1585,7 @@ const Mundo = (() => {
   let saludoYo = 0;
   let tiraYo = 0; // brazo que tira
   let golpeYo = 0; // tambaleo cuando me pegan
+  let emoteYo = null; // { g, t }: baile, aplauso, pensar, siesta
   let recarga = 0;
   const proyectiles = [];
   let alRecibir = null; // aviso cuando me pegan
@@ -1542,6 +1643,8 @@ const Mundo = (() => {
     });
     cafeteria();
     if (esFiestas()) { arbolito(); nevar(); }
+    coleccionables();
+    fechasEspeciales();
     globo.el = document.createElement('div');
     globo.el.className = 'pj-globo';
     globo.el.hidden = true;
@@ -1803,6 +1906,91 @@ const Mundo = (() => {
     const geo = new T.BufferGeometry();
     geo.setAttribute('position', new T.Float32BufferAttribute(estrellas, 3));
     escena.add(new T.Points(geo, new T.PointsMaterial({ color: '#dfe6ff', size: 0.45, fog: false })));
+  }
+
+  // ── Coleccionables: CV dorados escondidos ──
+  const cvs = [];
+  const encontrados = new Set((leer('pj-cvs') || '').split(',').filter(Boolean).map(Number));
+  function contadorCvs() {
+    let el = $('#pjCvs');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'pjCvs';
+      el.className = 'pj-cvs pj-glass';
+      el.title = 'CV dorados escondidos en la azotea';
+      $('.pj-hud').appendChild(el);
+    }
+    el.innerHTML = `<span aria-hidden="true">📄</span> <b>${encontrados.size}</b>/${COLECCION.length}${encontrados.size === COLECCION.length ? ' 🏅' : ''}`;
+  }
+  function coleccionables() {
+    const oro = brilla('#e8c252', 0.8);
+    COLECCION.forEach(([x, z], i) => {
+      const g = grupo(x, 0.9, z);
+      g.add(caja(0.34, 0.44, 0.05, oro, 0, 0, 0, 0.02));
+      g.add(caja(0.26, 0.04, 0.06, '#fff7d6', 0, 0.1, 0, 0.01), caja(0.26, 0.04, 0.06, '#fff7d6', 0, 0.0, 0, 0.01), caja(0.18, 0.04, 0.06, '#fff7d6', -0.04, -0.1, 0, 0.01));
+      const luz = new T.PointLight('#ffd34d', 2, 2.5, 2);
+      g.add(luz);
+      g.visible = !encontrados.has(i);
+      escena.add(g);
+      cvs.push({ i, g, x, z });
+    });
+    contadorCvs();
+  }
+  function animarCvs(t) {
+    for (const c of cvs) {
+      if (!c.g.visible) continue;
+      c.g.rotation.y = t * 1.8 + c.i;
+      c.g.position.y = 0.9 + Math.sin(t * 2.5 + c.i) * 0.12;
+      if (Math.hypot(pos.x - c.x, pos.z - c.z) < 1.0) {
+        c.g.visible = false;
+        encontrados.add(c.i);
+        guardar('pj-cvs', [...encontrados].join(','));
+        contadorCvs();
+        Sonido.junto();
+        chispazo(c.x, c.z);
+        const todos = encontrados.size === COLECCION.length;
+        burbuja('yo', todos ? '🏅 ¡Encontraste todos los CV dorados!' : `📄 ¡CV dorado! ${encontrados.size}/${COLECCION.length}`);
+      }
+    }
+  }
+
+  // ── Fechas especiales: cumpleaños y aniversarios de ingreso ──
+  function hoyAR() {
+    const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    return p; // AAAA-MM-DD
+  }
+  function fechasEspeciales() {
+    const hoy = hoyAR(), md = hoy.slice(5);
+    const fiesta = [];
+    for (const m of EQUIPO) {
+      const f = FECHAS_EQUIPO[m.key];
+      if (!f) continue;
+      const nombre = m.label.split(' ')[0];
+      if (PRUEBA.get('cumple') === m.key || (f.cumple && f.cumple === md)) fiesta.push({ m, texto: `¡FELIZ CUMPLE, ${nombre.toUpperCase()}!`, emoji: '🎂' });
+      const anios = f.ingreso ? +hoy.slice(0, 4) - +f.ingreso.slice(0, 4) : 0;
+      if (PRUEBA.get('aniversario') === m.key || (anios > 0 && f.ingreso.slice(5) === md)) fiesta.push({ m, texto: `¡${nombre.toUpperCase()}: ${anios || 1} ${anios > 1 ? 'AÑOS' : 'AÑO'} EN EL EQUIPO!`, emoji: '🎉' });
+    }
+    fiesta.slice(0, 2).forEach((d, k) => {
+      // Cartel colgado sobre el borde norte y globos en el lugar de esa persona.
+      // Al costado del holograma de la terminal, apoyado sobre el pretil.
+      const cx = k ? -4.0 : 3.9;
+      const c = cartelito(`${d.texto}`, 4.6, 0.75, { color: '#ffffff', fondo: paraOscuro(d.m.color, '#262c47', 3) });
+      c.position.set(cx, 1.35, -10.75);
+      escena.add(c);
+      for (const s of [-1, 1]) escena.add(cil(0.04, 0.04, 1.75, '#3b3b40', cx + 2.3 * s, 0.88, -10.75, 6));
+      const i = EQUIPO.indexOf(d.m);
+      const [x, z] = LUGARES[i] || [0, 0];
+      const colores = [d.m.color, '#ffffff', '#ffd34d', '#ff7de9', '#5ef2ff'];
+      for (let b = 0; b < 6; b++) {
+        const a = (b / 6) * Math.PI * 2, bx = x + Math.cos(a) * 1.1, bz = z + Math.sin(a) * 1.1, by = 2.2 + (b % 3) * 0.3;
+        const globo = esfera(0.22, brilla(colores[b % colores.length], 0.35), bx, by, bz, 14);
+        globo.scale.y = 1.2;
+        escena.add(globo);
+        escena.add(new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(bx, by - 0.26, bz), new T.Vector3(x + Math.cos(a) * 0.9, 0.05, z + Math.sin(a) * 0.9)]), new T.LineBasicMaterial({ color: '#dddddd' })));
+        animados.push(Object.assign(new T.Object3D(), { userData: { anim: (t) => { globo.position.y = by + Math.sin(t * 1.5 + b) * 0.08; } } }));
+      }
+      setTimeout(() => aviso(`${d.emoji} ${d.texto.charAt(0) + d.texto.slice(1).toLowerCase()}`, d.m.color), 1500 + k * 4000);
+    });
   }
 
   // Arbolito de fiestas con regalos (se toca como cualquier cosa de la azotea).
@@ -2222,7 +2410,8 @@ const Mundo = (() => {
       velocidad(r, antes, dt);
       r.tira = Math.max(0, r.tira - dt);
       r.golpe = Math.max(0, r.golpe - dt);
-      animarCuerpo(r.Q, t, dt, caminando, { saluda: r.saludo > 0, tira: r.tira, golpe: r.golpe });
+      if (r.emote && (r.emote.t -= dt) <= 0) r.emote = null;
+      animarCuerpo(r.Q, t, dt, caminando, { saluda: r.saludo > 0, tira: r.tira, golpe: r.golpe, emote: r.emote?.g });
     }
   }
   // Mi posición a la sala: hasta 8 veces por segundo mientras camino, una vez
@@ -2311,6 +2500,13 @@ const Mundo = (() => {
         Sonido.elegir();
         return;
       }
+    }
+    if (G.emote) {
+      if (de) r.emote = { g, t: DURA_EMOTE };
+      else emoteYo = { g, t: DURA_EMOTE };
+      burbuja(de || 'yo', `${G.e} ${G.t}`);
+      if (g === 'aplauso') [0, 0.25, 0.5, 0.75].forEach((en) => Sonido.palma(en));
+      return;
     }
     if (de) r.saludo = 1.6;
     else saludoYo = 1.6;
@@ -2713,12 +2909,24 @@ const Mundo = (() => {
       if (i === 1 && pose.tira > 0) x = pose.tira > 0.2 ? -2.8 : -0.5; // levanta y suelta
       const arriba = pose.saluda && i === 1;
       if (arriba) x = -2.7;
+      let z = null;
+      if (pose.emote === 'baile') { x = -2.4 + Math.sin(t * 9 + i * Math.PI) * 0.5; z = g.userData.z0 + (i ? 1 : -1) * 0.4; }
+      else if (pose.emote === 'aplauso') { x = -1.35; z = g.userData.z0 + (i ? -1 : 1) * (0.25 + Math.sin(t * 25) * 0.2); }
+      else if (pose.emote === 'pensar') { x = i ? -2.1 : 0.1; z = i ? g.userData.z0 - 0.45 : g.userData.z0; }
+      else if (pose.emote === 'siesta') x = 0.25;
       g.rotation.x += (x - g.rotation.x) * f;
-      g.rotation.z = arriba ? g.userData.z0 + Math.sin(t * 12) * 0.35 : g.rotation.z + (g.userData.z0 - g.rotation.z) * f;
+      g.rotation.z = z != null ? g.rotation.z + (z - g.rotation.z) * f
+        : arriba ? g.userData.z0 + Math.sin(t * 12) * 0.35 : g.rotation.z + (g.userData.z0 - g.rotation.z) * f;
     });
     let y = caminando ? Math.abs(Math.cos(Q.fase)) * 0.06 : Math.sin(t * 2.2) * 0.015;
+    if (pose.emote === 'baile') y = Math.abs(Math.sin(t * 9)) * 0.14;
     if (Q.flota) y = 0.22 + Math.sin(t * 2.4) * 0.09;
     Q.torso.position.y = y;
+    // Baile: gira la cintura; pensar: inclina la cabeza; siesta: cabecea.
+    const ry = pose.emote === 'baile' ? Math.sin(t * 4.5) * 0.6 : 0;
+    const rx = pose.emote === 'siesta' ? 0.22 + Math.sin(t * 1.6) * 0.06 : pose.emote === 'pensar' ? 0.06 : 0;
+    Q.torso.rotation.y += (ry - Q.torso.rotation.y) * f;
+    Q.torso.rotation.x += (rx - Q.torso.rotation.x) * f;
     // Tambaleo cuando le pegan.
     Q.torso.rotation.z = pose.golpe > 0 ? Math.sin(pose.golpe * 30) * 0.3 * pose.golpe : Q.torso.rotation.z * (1 - f);
   }
@@ -2898,7 +3106,8 @@ const Mundo = (() => {
     saludoYo = Math.max(0, saludoYo - dt);
     tiraYo = Math.max(0, tiraYo - dt);
     golpeYo = Math.max(0, golpeYo - dt);
-    animarCuerpo(P, t, dt, caminando, { saluda: saludoYo > 0, tira: tiraYo, golpe: golpeYo });
+    if (emoteYo && (caminando || (emoteYo.t -= dt) <= 0)) emoteYo = null; // caminar corta el emote
+    animarCuerpo(P, t, dt, caminando, { saluda: saludoYo > 0, tira: tiraYo, golpe: golpeYo, emote: emoteYo?.g });
     let sube = 0;
     if (salto > 0) { salto = Math.max(0, salto - dt); sube = Math.sin((1 - salto / 0.35) * Math.PI) * 0.35; }
     if (aparicionT >= 0) {
@@ -3221,6 +3430,7 @@ const Mundo = (() => {
     }
     foco.position.set(pos.x, 2.6, pos.z + 1.2);
     animarNieve(dt, t);
+    animarCvs(t);
 
     ajustarVista(dt);
     colocarCamara(1 - Math.exp(-dt * 5));
@@ -3459,7 +3669,18 @@ const boton = (clase, dato, valor, icono, texto, titulo) =>
 $('#pjGestos').innerHTML =
   Object.entries(TIROS).map(([k, T0]) => boton('pj-gesto--tiro', 't', k, T0.e, T0.corto, `Tirar ${T0.art} (tecla ${T0.tecla}${k === 'pizza' ? ' o espacio' : ''})`)).join('') +
   '<span class="pj-gestos-sep" aria-hidden="true"></span>' +
-  Object.entries(GESTOS).map(([g, G]) => boton('pj-gesto--saludo', 'g', g, G.e, G.corto, `${G.t} (tecla ${G.tecla})`)).join('');
+  Object.entries(GESTOS).filter(([, G]) => !G.emote).map(([g, G]) => boton('pj-gesto--saludo', 'g', g, G.e, G.corto, `${G.t} (tecla ${G.tecla})`)).join('') +
+  '<span class="pj-gestos-sep" aria-hidden="true"></span>' +
+  Object.entries(GESTOS).filter(([, G]) => G.emote).map(([g, G]) => boton('pj-gesto--emote', 'g', g, G.e, G.corto, G.tecla ? `${G.t} (tecla ${G.tecla})` : G.t)).join('');
+// Botón de la música de fondo.
+const botonMusica = document.createElement('button');
+botonMusica.type = 'button';
+botonMusica.className = 'pj-musica pj-glass';
+const pintarMusica = () => { botonMusica.textContent = Musica.activa ? '🎵' : '🔇'; botonMusica.setAttribute('aria-pressed', String(Musica.activa)); botonMusica.title = Musica.activa ? 'Apagar música' : 'Prender música'; };
+botonMusica.addEventListener('click', () => { Musica.alternar(); pintarMusica(); });
+pintarMusica();
+$('.pj-hud').appendChild(botonMusica);
+document.addEventListener('visibilitychange', () => { if (document.hidden) Musica.parar(); else if (!mundoEl.hidden) Musica.arrancar(); });
 $('#pjGestos').addEventListener('click', (e) => {
   const b = e.target.closest('.pj-gesto');
   if (b && b.dataset.t) hacerTiro(b.dataset.t);
