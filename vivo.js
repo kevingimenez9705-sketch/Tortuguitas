@@ -14,9 +14,10 @@ window.DatosVivos = (() => {
   async function cargar() {
     const D = window.ALTAS_DATA;
     if (!window.SB || !D) return estado;
-    const [c, a] = await Promise.allSettled([
+    const [c, a, d] = await Promise.allSettled([
       window.SB.pedir('rpc/cumplimiento_vivo', { desde: CUMPL_DESDE }),
       window.SB.pedir('rpc/altas_vivo', { desde: ALTAS_DESDE }),
+      window.SB.pedir('rpc/detalle_vivo', { desde: ALTAS_DESDE }),
     ]);
     if (c.status === 'fulfilled' && Array.isArray(c.value) && c.value.length) {
       D.cumplimiento = D.cumplimiento.filter(r => r.mes < CUMPL_DESDE).concat(c.value.map(f => ({
@@ -31,11 +32,18 @@ window.DatosVivos = (() => {
       D.altas = D.altas.filter(r => r.mes < ALTAS_DESDE).concat(a.value.map(f => ({
         selector: f.selector || '', regional: f.regional || '', zonal: f.zonal || '', local: f.local || '',
         fecha: f.fecha || '', mes: f.mes, presente: f.presente ?? null, marca: f.marca || '',
-        demora: f.demora ?? null,
+        demora: f.demora ?? null, puesto: f.puesto || '',
       })));
       estado.altas = true;
     } else if (a.status === 'rejected') {
       console.warn('Altas en vivo (El Dojo):', a.reason?.message || a.reason);
+    }
+    // Detalle (desde dic 2026): rechazos del zonal por selector.
+    if (d.status === 'fulfilled' && d.value && typeof d.value === 'object') {
+      D.rechazos = Array.isArray(d.value.rechazos) ? d.value.rechazos : [];
+      estado.detalle = true;
+    } else if (d.status === 'rejected') {
+      console.warn('Detalle en vivo (El Dojo):', d.reason?.message || d.reason);
     }
     if (estado.cumpl || estado.altas) window.dispatchEvent(new CustomEvent('datos-vivos', { detail: estado }));
     return estado;
