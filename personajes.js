@@ -90,6 +90,7 @@ const SECCIONES = [
   { id: 'sabores', icono: '🍽️', titulo: 'Sabores Express', marca: 'Sabores' },
   { id: 'extremas', icono: '🍔', titulo: 'Hamburguesas Extremas', marca: 'Extremas' },
   { id: 'ranking', icono: '🏆', titulo: 'Ranking' },
+  { id: 'logros', icono: '🏅', titulo: 'Logros' },
 ];
 // Lo demás de la azotea se puede tocar: hace algo y dice algo (algunos con
 // datos). `en`: dónde está; `alto`: altura del globito; `r`: radio para el clic.
@@ -165,6 +166,12 @@ const pct = (n, d) => (d > 0 ? Math.min(1, n / d) : 0);
 const fmtPct = (x) => (x == null ? 'S/D' : (x * 100).toFixed(1) + '%');
 const fmtInt = (x) => Number(x || 0).toLocaleString('es-AR');
 const suma = (filas, k) => filas.reduce((a, r) => a + (r[k] || 0), 0);
+const fmtDias = (x) => (x == null ? 'S/D' : x.toFixed(1).replace('.', ',') + ' d');
+// Plazo de días hábiles de apertura a primer día, por puesto (igual que el dashboard).
+const limitePlazo = (puesto) => { const p = (puesto || '').toUpperCase(); return p.startsWith('GERENTE') ? 7 : p.startsWith('ENCARGADO') ? 5 : 3; };
+const conPlazo = (filas) => filas.filter((r) => r.demora != null && r.puesto);
+const demoraProm = (filas) => (filas.length ? filas.reduce((a, r) => a + r.demora, 0) / filas.length : null);
+const fueraPct = (filas) => (filas.length ? pct(filas.filter((r) => r.demora > limitePlazo(r.puesto)).length, filas.length) : null);
 const rango = (meses) => (!meses.length ? 'sin datos' : meses.length === 1 ? mesCorto(meses[0]) : `${mesCorto(meses[0])} – ${mesCorto(meses[meses.length - 1])}`);
 const MES_HOY = new Intl.DateTimeFormat('en-CA', { timeZone: ZONA_HORARIA, year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7);
 const nombreSel = (s) => (EX_EQUIPO.has(s) ? '🪦 ' : '') + esc(NOMBRE_SELECTOR[s] || s);
@@ -201,7 +208,9 @@ function calcular(m, periodo) {
   const porMes = meses.map((mes) => {
     const f = altas.filter((r) => r.mes === mes);
     const cd = f.filter((r) => r.presente !== null);
-    return { mes, altas: f.length, noPres: cd.length ? 1 - pct(cd.filter((r) => r.presente).length, cd.length) : null };
+    const cp = conPlazo(f);
+    return { mes, altas: f.length, noPres: cd.length ? 1 - pct(cd.filter((r) => r.presente).length, cd.length) : null,
+      dem: demoraProm(cp), fuera: fueraPct(cp) };
   });
   const cumPorMes = cumMeses.map((mes) => {
     const f = cumpl.filter((r) => r.mes === mes);
@@ -450,6 +459,9 @@ function previsualizar(i, sonar) {
     const nota = $('#pjPeriodoSel');
     nota.textContent = !sinEvaluar ? 'Evaluación de competencias · escala de 0 a 10' : m.key === 'otros' ? 'Sin evaluación de competencias' : 'Próximamente…';
     nota.classList.toggle('pj--pronto', sinEvaluar && m.key !== 'otros');
+    const viejo = $('#pjLogrosSel'); if (viejo) viejo.remove();
+    const chips = logrosHtml(m, true);
+    if (chips) nota.insertAdjacentHTML('afterend', `<div id="pjLogrosSel">${chips}</div>`);
     prev.classList.remove('pj--cambio');
   };
   if (reduce) aplicar(); else setTimeout(aplicar, 120);
@@ -839,6 +851,7 @@ function contenidoParada(id) {
   const d = datos;
   const head = cabecera(p);
   if (id === 'mision') return head + mision();
+  if (id === 'logros') return head + logrosHtml(actual);
   if (id === 'mapa') {
     const z = d.zonas;
     if (!d.altas || !window.ZONAS) return `${head}<p class="pj-vacio">Sin datos en el período.</p>`;
@@ -902,7 +915,7 @@ function contenidoParada(id) {
 }
 
 // Nueva misión: los objetivos del último mes contra el anterior (reducir
-// las altas, no bajar el presentismo día 1 y cubrir las vacantes del último
+// las altas, bajar la demora y el fuera de plazo y cubrir las vacantes del último
 // mes con cumplimiento cargado), cuáles ya superamos y los nuevos objetivos
 // para el mes que viene. Siempre del mes, sin importar el período elegido.
 const mesSiguiente = (m) => { const [y, mm] = m.split('-').map(Number); return `${mm === 12 ? y + 1 : y}-${String((mm % 12) + 1).padStart(2, '0')}`; };
@@ -927,12 +940,23 @@ function mision() {
     objs.push({ titulo: `Cubrir las vacantes de ${mesLargo(d.ultimoCum)}`, ok, t: cub,
       texto: ok ? `${fmtInt(env)}/${fmtInt(tot)} enviados` : `${fmtInt(env)}/${fmtInt(tot)} enviados · faltan ${fmtInt(tot - env)} (la más atrasada: ${esc(peor.semana)})` });
   }
-  const pa = act.noPres != null ? 1 - act.noPres : null;
-  const pb = ant && ant.noPres != null ? 1 - ant.noPres : null;
-  if (pa != null && pb != null) {
-    const ok = pa >= pb;
-    objs.push({ titulo: `Presentismo día 1 de al menos ${fmtPct(pb)}`, ok, t: pb ? Math.min(1, pa / pb) : 1,
-      texto: `${fmtPct(pa)} este mes · ${fmtPct(pb)} en ${mesCorto(ant.mes)}` });
+  // Demora (días hábiles de apertura a primer día) y fuera de plazo (crew 3, encargado 5,
+  // gerente 7). Contra el mes anterior si tiene dato; si no, contra una meta fija.
+  if (act.dem != null) {
+    const dB = ant && ant.dem != null ? ant.dem : null;
+    const meta = dB ?? 3;
+    const ok = act.dem <= meta;
+    objs.push({ titulo: dB != null ? `Demora de ${fmtDias(dB)} o menos` : 'Demora promedio de 3 días hábiles o menos', ok,
+      t: ok ? 1 : Math.min(1, meta / act.dem),
+      texto: `${fmtDias(act.dem)} de apertura a primer día${dB != null ? ` · ${fmtDias(dB)} en ${mesCorto(ant.mes)}` : ''}` });
+  }
+  if (act.fuera != null) {
+    const fB = ant && ant.fuera != null ? ant.fuera : null;
+    const meta = fB ?? 0.5;
+    const ok = act.fuera <= meta;
+    objs.push({ titulo: fB != null ? `Fuera de plazo de ${fmtPct(fB)} o menos` : 'Menos de la mitad de las altas fuera de plazo', ok,
+      t: ok ? 1 : Math.min(1, (1 - act.fuera) / (1 - meta || 1)),
+      texto: `${fmtPct(act.fuera)} fuera de plazo (crew 3 d · encargado 5 d · gerente 7 d)${fB != null ? ` · ${fmtPct(fB)} en ${mesCorto(ant.mes)}` : ''}` });
   }
   // Para el mes que viene: con el último mes completo como base.
   const base = enCurso && ant ? ant : act;
@@ -941,8 +965,9 @@ function mision() {
     { titulo: `Tope de ${fmtInt(Math.max(1, Math.round(base.altas * 0.9)))} altas`, texto: `10% menos que en ${mesLargo(base.mes)} (${fmtInt(base.altas)})` },
   ];
   if (cub != null) nuevos.push({ titulo: cub >= 1 ? 'Mantener el 100% de vacantes cubiertas' : 'Cubrir el 100% de las vacantes', texto: `en ${mesLargo(d.ultimoCum)}: ${fmtPct(cub)}` });
-  const pMeta = Math.max(pa ?? 0, pb ?? 0);
-  if (pa != null || pb != null) nuevos.push({ titulo: `Presentismo día 1 de al menos ${fmtPct(Math.min(1, pMeta + (pMeta < 1 ? 0.02 : 0)))}`, texto: pMeta >= 1 ? 'mantener el 100%' : `2 puntos más que el mejor de los últimos dos meses (${fmtPct(pMeta)})` });
+  const baseP = base.dem != null ? base : act; // el último mes con dato de demora
+  if (baseP.dem != null) nuevos.push({ titulo: `Demora promedio de ${fmtDias(Math.max(1, baseP.dem - 0.3))} o menos`, texto: `${fmtDias(baseP.dem)} en ${mesLargo(baseP.mes)}` });
+  if (baseP.fuera != null) nuevos.push({ titulo: `Fuera de plazo por debajo de ${fmtPct(Math.max(0, baseP.fuera - 0.05))}`, texto: `5 puntos menos que en ${mesLargo(baseP.mes)} (${fmtPct(baseP.fuera)})` });
 
   const fila = (o) => `
       <li class="${o.ok ? 'pj--ok' : ''}"><span class="pj-mision-marca" aria-hidden="true">${o.ok ? '✔' : '!'}</span>
@@ -957,6 +982,51 @@ function mision() {
     <div class="pj-bloque pj-izq"><h3>🎯 Nuevos objetivos · ${mesLargo(prox)}</h3><ul class="pj-mision pj-mision--prox">${nuevos.map((o) => `
       <li><span class="pj-mision-marca" aria-hidden="true">➜</span><b>${o.titulo}</b><span>${o.texto}</span></li>`).join('')}
     </ul></div>`;
+}
+
+// Logros: insignias por selector con los datos reales del último mes con
+// demora cargada (El Dojo, desde dic 2026), comparando con el equipo activo.
+function logros(m) {
+  if (!m.selectores || m.selectores.length !== 1) return null; // Kevin (todo el equipo) y "Otros": sin logros
+  const yo = m.selectores[0];
+  const mes = [...new Set(DATA.altas.filter((r) => r.demora != null).map((r) => r.mes))].sort().pop();
+  if (!mes) return [];
+  const altasMes = (s) => DATA.altas.filter((r) => r.selector === s && r.mes === mes);
+  const equipo = ACTIVOS.filter((s) => altasMes(s).length);
+  if (!equipo.includes(yo)) return [];
+  const mejor = (fn, menor) => {
+    const v = equipo.map((s) => [s, fn(s)]).filter(([, x]) => x != null);
+    if (v.length < 2) return null;
+    const best = v.reduce((a, b) => ((menor ? b[1] < a[1] : b[1] > a[1]) ? b : a));
+    return best[0] === yo ? best[1] : null;
+  };
+  const out = [];
+  const cum = DATA.cumplimiento.filter((r) => r.selector === yo && r.mes === mes);
+  const perfectas = cum.filter((r) => r.total > 0 && r.enviados >= r.total).length;
+  if (perfectas) out.push({ icono: '🎯', titulo: perfectas === cum.length ? 'Mes perfecto' : 'Semana perfecta', texto: `${perfectas} de ${cum.length} semanas al 100% cubiertas` });
+  const v1 = mejor((s) => altasMes(s).length, false);
+  if (v1 != null) out.push({ icono: '📈', titulo: 'Más altas', texto: `${fmtInt(v1)} altas, la mayor del equipo` });
+  const v2 = mejor((s) => demoraProm(conPlazo(altasMes(s))), true);
+  if (v2 != null) out.push({ icono: '⚡', titulo: 'El más rápido', texto: `${fmtDias(v2)} de demora promedio, la menor del equipo` });
+  const v3 = mejor((s) => fueraPct(conPlazo(altasMes(s))), true);
+  if (v3 != null) out.push({ icono: '⏱️', titulo: 'Puntual', texto: `${fmtPct(v3)} fuera de plazo, el menor del equipo` });
+  const rech = (DATA.rechazos || []).filter((r) => r.mes === mes);
+  if (rech.length) {
+    const tasa = (s) => { const n = suma(rech.filter((r) => r.selector === s), 'n'); const a = altasMes(s).length; return n + a ? n / (n + a) : null; };
+    const v4 = mejor(tasa, true);
+    if (v4 != null) out.push({ icono: '🛡️', titulo: 'Perfiles sólidos', texto: `${fmtPct(v4)} de rechazo del zonal, el menor del equipo` });
+  }
+  out.mes = mes;
+  return out;
+}
+function logrosHtml(m, chico) {
+  const l = logros(m);
+  if (!l) return chico ? '' : '<p class="pj-vacio">Los logros son por selector: elegí a un integrante.</p>';
+  if (!l.length) return chico ? '' : '<p class="pj-vacio">Todavía no hay datos para logros.</p>';
+  if (chico) return `<div class="pj-logros-chicos">${l.map((x) => `<span title="${esc(x.texto)}">${x.icono} ${esc(x.titulo)}</span>`).join('')}</div>`;
+  return `<div class="pj-heroe">${l.length}</div><p class="pj-heroe-sub">logros en ${mesLargo(l.mes)}</p>
+    <ul class="pj-logros">${l.map((x) => `<li><span class="pj-logro-ico" aria-hidden="true">${x.icono}</span><b>${esc(x.titulo)}</b><span>${esc(x.texto)}</span></li>`).join('')}</ul>
+    <p class="pj-nota">Comparado con el equipo activo, con los datos del portal.</p>`;
 }
 
 // Tooltip de las columnas (mouse y toque).
@@ -3008,8 +3078,29 @@ const cemRecordEl = $('#pjCemRecord');
 let cemRecord = Number(leer('pj-cementerio-record')) || 0;
 const fmtSeg = (s) => s.toFixed(1).replace('.', ',') + ' s';
 let cemCartelT = 0;
+// Récord del equipo: el mejor tiempo de cada personaje, guardado en El Dojo
+// (rpc cementerio_guardar / cementerio_ranking). Si no conecta, queda el local.
+let cemRanking = [];
+async function cargarRanking() {
+  try {
+    const r = await window.SB?.pedir('rpc/cementerio_ranking', { n: 5 });
+    if (Array.isArray(r)) { cemRanking = r; pintarRecord(); }
+  } catch (e) { /* sin red: solo el récord local */ }
+}
+async function guardarRecordEquipo(tiempo) {
+  if (!actual) return;
+  try { await window.SB?.pedir('rpc/cementerio_guardar', { p_personaje: actual.label, p_tiempo: Math.round(tiempo * 10) / 10 }); } catch (e) { /* sin red */ }
+  await cargarRanking();
+}
+const fmtRec = (t) => (t >= DURACION_CEM ? '¡escapó!' : fmtSeg(Number(t)));
+function rankingHtml() {
+  if (!cemRanking.length) return '';
+  return `<div class="pj-cem-rank"><h4>🏆 Récords del equipo</h4><ol>${cemRanking.map((r) => `<li${actual && r.personaje === actual.label ? ' class="pj--yo"' : ''}><span>${esc(r.personaje)}</span><b>${fmtRec(r.tiempo)}</b></li>`).join('')}</ol></div>`;
+}
 function pintarRecord() {
-  cemRecordEl.textContent = cemRecord >= DURACION_CEM ? 'Récord: ¡escapaste! 🏃' : cemRecord ? `Récord: ${fmtSeg(cemRecord)}` : 'Sin récord todavía';
+  const propio = cemRecord >= DURACION_CEM ? 'Récord: ¡escapaste! 🏃' : cemRecord ? `Récord: ${fmtSeg(cemRecord)}` : 'Sin récord todavía';
+  const top = cemRanking[0];
+  cemRecordEl.textContent = top ? `${propio} · Equipo: ${top.personaje} ${fmtRec(top.tiempo)}` : propio;
 }
 function bajarAlCementerio() {
   if (!Mundo.ok || mundoEl.hidden || Mundo.enCementerio) return;
@@ -3026,6 +3117,7 @@ function bajarAlCementerio() {
   mundoEl.classList.add('pj--cementerio');
   cemTiempo.textContent = fmtSeg(DURACION_CEM);
   pintarRecord();
+  cargarRanking();
   sala?.actualizar({ parada: 'cementerio' });
   Sonido.aparecer();
 }
@@ -3055,7 +3147,12 @@ Mundo.alCementerio = (ev) => {
     const nuevo = ev.tiempo > cemRecord;
     if (nuevo) { cemRecord = Math.min(DURACION_CEM, ev.tiempo); guardar('pj-cementerio-record', cemRecord.toFixed(1)); }
     pintarRecord();
-    const botones = '<div class="pj-cem-botones"><button type="button" data-cem="otra">Correr de nuevo</button><button type="button" data-cem="salir">Subir a la azotea ↑</button></div>';
+    // Récord del equipo: se manda cada corrida (el servidor se queda con el mejor por personaje).
+    guardarRecordEquipo(Math.min(DURACION_CEM, ev.tiempo)).then(() => {
+      const c = cemCartel.querySelector('.pj-cem-rank');
+      if (c) c.outerHTML = rankingHtml(); else if (cemCartel.classList.contains('pj--fin')) cemCartel.querySelector('.pj-cem-botones')?.insertAdjacentHTML('beforebegin', rankingHtml());
+    });
+    const botones = rankingHtml() + '<div class="pj-cem-botones"><button type="button" data-cem="otra">Correr de nuevo</button><button type="button" data-cem="salir">Subir a la azotea ↑</button></div>';
     if (ev.gano) {
       cartelCem(`<b class="pj-cem-fin">🏃 ¡Escapaste!</b><p>Aguantaste los ${DURACION_CEM} segundos: no te quedaste con ellos.</p>${botones}`, true);
       Sonido.escape();

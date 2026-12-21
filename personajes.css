@@ -1119,3 +1119,19 @@ body.pj.pj--jugando{overflow:hidden;}
 @media (prefers-reduced-motion: reduce){
   .pj-cem-cartel,.pj-cem-reloj strong.pj--poco{animation:none !important;}
 }
+
+/* Logros por selector */
+.pj-logros{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px;text-align:left;}
+.pj-logros li{display:grid;grid-template-columns:36px 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);}
+.pj-logro-ico{grid-row:span 2;font-size:24px;text-align:center;}
+.pj-logros b{font-size:14px;}
+.pj-logros li span:last-child{font-size:12px;opacity:.75;}
+.pj-logros-chicos{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px;}
+.pj-logros-chicos span{font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);}
+/* Récords del equipo (cementerio) */
+.pj-cem-rank{margin:10px auto 4px;max-width:280px;text-align:left;}
+.pj-cem-rank h4{margin:0 0 6px;font-size:13px;text-align:center;}
+.pj-cem-rank ol{margin:0;padding:0 0 0 18px;font-size:13px;}
+.pj-cem-rank li{display:list-item;padding:2px 0;}
+.pj-cem-rank li span{display:inline-block;min-width:150px;}
+.pj-cem-rank li.pj--yo{font-weight:800;}
