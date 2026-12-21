@@ -874,7 +874,10 @@
     const cumF = DATA.cumplimiento.filter(r => months.includes(r.mes));
     const rech = (DATA.rechazos || []).filter(r => months.includes(r.mes));
     const hayRech = rech.length > 0;
-    const nombres = [...new Set([...rankNames, ...cumF.map(r => r.selector)])].filter(Boolean);
+    // Solo el equipo activo (sin los que ya no están: EX_EQUIPO).
+    const nombres = [...new Set([...rankNames, ...cumF.map(r => r.selector)])].filter(s => s && !EX_EQUIPO.has(s));
+    // El rechazo zonal existe solo en los meses con dato: se compara contra las altas de esos meses.
+    const mesesRech = new Set(rech.map(r => r.mes));
     const filas = nombres.map(s => {
       const altas = allAltasF.filter(r => r.selector === s);
       const cum = cumF.filter(r => r.selector === s);
@@ -883,7 +886,8 @@
       const semanas = new Set(cum.map(r => `${r.mes}|${r.semana}`)).size;
       const rz = rech.filter(r => r.selector === s).reduce((a, r) => a + (r.n || 0), 0);
       const cp = conPlazo(altas);
-      return { s, altas: altas.length, vac, faltan: Math.max(0, vac - env), semanas, rz, cp: cp.length, fuera: fueraPlazo(cp).length };
+      const altasRech = altas.filter(r => mesesRech.has(r.mes)).length;
+      return { s, altas: altas.length, altasRech, vac, faltan: Math.max(0, vac - env), semanas, rz, cp: cp.length, fuera: fueraPlazo(cp).length };
     }).filter(f => f.altas || f.vac).sort((a, b) => b.altas - a.altas);
     const num = (x) => fmtInt(x);
     el.innerHTML = `<thead><tr><th>Selector</th><th>Vacantes</th><th>Altas</th><th>Altas / semana</th><th>Sin cubrir</th><th>Rechazo zonal</th><th>Fuera de plazo</th></tr></thead><tbody>`
@@ -893,11 +897,11 @@
         <td class="total">${num(f.altas)}</td>
         <td class="var">${f.semanas ? (f.altas / f.semanas).toFixed(1).replace('.', ',') : '—'}<small>${f.semanas ? `${f.semanas} sem.` : ''}</small></td>
         <td>${f.vac ? num(f.faltan) : '—'}</td>
-        <td class="var">${hayRech ? pctTxt(f.rz, f.rz + f.altas) : '—'}<small>${hayRech ? `${num(f.rz)} rechazos` : ''}</small></td>
+        <td class="var">${hayRech ? pctTxt(f.rz, f.rz + f.altasRech) : '—'}<small>${hayRech ? `${num(f.rz)} rechazos` : ''}</small></td>
         <td class="var">${pctTxt(f.fuera, f.cp)}<small>${f.cp ? `${num(f.fuera)} de ${num(f.cp)}` : ''}</small></td>
       </tr>`).join('') + '</tbody>';
     const desc = document.getElementById('selResumenDesc');
-    if (desc) desc.textContent = 'Altas / semana: altas sobre las semanas con vacantes asignadas · Rechazo zonal: rechazos sobre (rechazos + altas)'
+    if (desc) desc.textContent = 'Equipo activo · Altas / semana: altas sobre las semanas con vacantes asignadas · Rechazo zonal: rechazos sobre (rechazos + altas), desde dic 2026'
       + (hayRech ? '' : ' · sin dato de rechazos ni plazos antes de dic 2026');
   }
 
