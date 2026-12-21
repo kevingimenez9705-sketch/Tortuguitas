@@ -308,8 +308,8 @@
     if (breadcrumb) breadcrumb.textContent = `Selección · Equipo · ${member.label}`;
     if (title) title.textContent = `Resultados — ${member.label}`;
     if (subtitle) subtitle.textContent = member.label === 'Otros'
-      ? 'Altas, presentismo y cumplimiento agrupados de los selectores sin tarjeta propia en el equipo.'
-      : `Altas, presentismo y cumplimiento de ${member.label}.`;
+      ? 'Altas, demora y cumplimiento agrupados de los selectores sin tarjeta propia en el equipo.'
+      : `Altas, demora y cumplimiento de ${member.label}.`;
   }
 
   // Sin ninguna alta ni cumplimiento cargado a su nombre -> pantalla S/D en vez de dashboard vacío.
@@ -457,6 +457,9 @@
   function pct(n, d) { return d > 0 ? Math.min(1, n / d) : 0; }
   function fmtPct(x) { return (x * 100).toFixed(1) + '%'; }
   function fmtInt(x) { return x.toLocaleString('es-AR'); }
+  function fmtDias(x) { return x.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' d'; }
+  // Promedio de demora (días hábiles) de un grupo de altas con dato.
+  function demoraProm(rows) { return rows.length ? round1(rows.reduce((a, r) => a + r.demora, 0) / rows.length) : 0; }
   function round1(x) { return Math.round(x * 10) / 10; } // 1 decimal para valores que Chart.js grafica/muestra en tooltip
 
   // ---------- Render ----------
@@ -477,9 +480,9 @@
     renderNoPresentados(months, altasF);
     renderTops(altasF);
     renderPiccola(months);
-    const { rankVolumen, rankPresentismo } = renderPorSelector(months, altasF, allAltasF);
+    const { rankVolumen, rankDemora } = renderPorSelector(months, altasF, allAltasF);
     const rankCumplimiento = renderCumplimiento(months);
-    renderHeroBadges(rankVolumen, rankPresentismo, rankCumplimiento);
+    renderHeroBadges(rankVolumen, rankDemora, rankCumplimiento);
 
     document.getElementById('fuenteNote').textContent = 'Fuente: ' + DATA.fuente
       + (VIVO.altas ? ` · desde ${monthLabel(VIVO.ALTAS_DESDE)}: altas en vivo de El Dojo (vacantes en COMUNICADO)` : '');
@@ -489,7 +492,7 @@
   // equipo) en cada uno de los tres rankings. Solo tiene sentido para un
   // selector individual real (no el panel de Kevin ni el grupo "Otros",
   // que mezcla varios selectores sin un puesto propio único).
-  function renderHeroBadges(rankVolumen, rankPresentismo, rankCumplimiento) {
+  function renderHeroBadges(rankVolumen, rankDemora, rankCumplimiento) {
     const el = document.getElementById('heroBadges');
     if (!el) return;
     // medal() está definido más arriba (se reusa en los rankings de "Por selector").
@@ -505,7 +508,7 @@
           const role = OTROS_ROLES[s];
           if (!role) return null;
           const ranks = [
-            ['presentismo', findRank(rankPresentismo, s)],
+            ['demora', findRank(rankDemora, s)],
             ['cumplimiento', findRank(rankCumplimiento, s)],
           ]
             .filter(([, i]) => i > -1)
@@ -521,7 +524,7 @@
     if (!member || member.selectors.length !== 1) { el.innerHTML = ''; return; }
     const findMine = (arr) => arr.findIndex(([n]) => memberSelectorSet.has(n));
     const items = [
-      ['presentismo', findMine(rankPresentismo)],
+      ['demora', findMine(rankDemora)],
       ['cumplimiento', findMine(rankCumplimiento)],
     ];
     el.innerHTML = items
@@ -533,7 +536,7 @@
   // Íconos de las tarjetas KPI (trazo simple, toman el color --theme).
   const KPI_ICONS = {
     altas: '<circle cx="9" cy="8" r="4"/><path d="M15 20a6 6 0 0 0-12 0"/><path d="M19 8v6M16 11h6"/>',
-    presentismo: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/>',
+    demora: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
     sabores: '<path d="M4 10v10h16V10"/><path d="M3 10l2-6h14l2 6z"/><path d="M10 20v-5h4v5"/>',
     extremas: '<path d="M4 11a8 6 0 0 1 16 0z"/><path d="M3 14.5h18"/><path d="M4 17.5h16a2 2 0 0 1-2 2.5H6a2 2 0 0 1-2-2.5z"/>',
     cumplimiento: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>',
@@ -575,11 +578,9 @@
 
   function renderKpis(altasF, months) {
     const total = altasF.length;
-    // presente === null: alta sin dato de ingreso cargado todavía. Se excluye
-    // del presentismo para no contarla como ausencia.
-    const conDato = altasF.filter(r => r.presente !== null);
-    const presentes = conDato.filter(r => r.presente).length;
-    const noPresentados = conDato.length - presentes;
+    // Demora: días hábiles de apertura de la vacante a primer día (dato del
+    // portal, desde dic 2026). Las altas sin dato (historial del Excel) no cuentan.
+    const conDemora = altasF.filter(r => r.demora != null);
     const sabores = altasF.filter(r => r.marca === 'Sabores').length;
     const extremas = altasF.filter(r => r.marca === 'Extremas').length;
 
@@ -596,10 +597,10 @@
     // Tendencia mes a mes de cada KPI, para la mini línea de la tarjeta.
     const porMes = (fn) => months.map(m => fn(altasF.filter(r => r.mes === m)));
     const trendAltas = porMes(rows => rows.length);
-    const trendPresentismo = months
-      .map(m => altasF.filter(r => r.mes === m && r.presente !== null))
+    const trendDemora = months
+      .map(m => altasF.filter(r => r.mes === m && r.demora != null))
       .filter(rows => rows.length)
-      .map(rows => pct(rows.filter(r => r.presente).length, rows.length));
+      .map(demoraProm);
     const trendSabores = porMes(rows => rows.filter(r => r.marca === 'Sabores').length);
     const trendExtremas = porMes(rows => rows.filter(r => r.marca === 'Extremas').length);
     const trendCumpl = cumMonths.map(m => {
@@ -617,12 +618,12 @@
     const subCumpl = anual ? `Promedio anual ${anual.anio} · sin detalle por mes`
       : cumMonths.length > 1 && totalVac
       ? `${monthLabel(ultCum)} es el ${pctEntero(vacUlt, totalVac)} de las vacantes` : 'Enviados / vacantes totales';
-    // Sin dato de presentismo en el período (p. ej. el mes en curso, que llega de El Dojo): S/D, no 0%.
-    const fmtPres = (x) => (conDato.length ? fmtPct(x) : 'S/D');
+    // Sin dato de demora en el período (meses del Excel anual): S/D, no 0.
+    const fmtDem = (x) => (conDemora.length ? fmtDias(x) : 'S/D');
 
     const kpis = [
       { key: 'altas', label: 'ALTAS TOTALES', num: total, fmt: fmtInt, sub: subAltas, cls: 'c-blue', trend: trendAltas },
-      { key: 'presentismo', label: 'PRESENTISMO DÍA 1', num: pct(presentes, conDato.length), fmt: fmtPres, sub: conDato.length ? `${fmtInt(noPresentados)} no presentados` : 'Sin dato de presentismo en el período', cls: 'c-green', trend: trendPresentismo },
+      { key: 'demora', label: 'DEMORA PROMEDIO', num: demoraProm(conDemora), fmt: fmtDem, sub: conDemora.length ? `Días hábiles de apertura a primer día · ${fmtInt(conDemora.length)} altas` : 'Sin dato de demora en el período (desde dic 2026)', cls: 'c-green', trend: trendDemora },
       { key: 'sabores', label: 'SABORES EXPRESS', num: sabores, fmt: fmtInt, sub: `${fmtPct(pct(sabores, total))} del total`, cls: 'c-blue', trend: trendSabores },
       { key: 'extremas', label: 'HAMBURGUESAS EXTREMAS', num: extremas, fmt: fmtInt, sub: `${fmtPct(pct(extremas, total))} del total`, cls: 'c-blue', trend: trendExtremas },
       { key: 'cumplimiento', label: 'CUMPLIMIENTO PROMEDIO', num: cumplProm, fmt: fmtPct, sub: subCumpl, cls: 'c-purple', trend: trendCumpl },
@@ -836,21 +837,23 @@
       .sort((a, b) => b[1] - a[1]);
     const rankNames = rankOrder.map(x => x[0]);
     const isMe = (n) => memberSelectorSet && memberSelectorSet.has(n);
-    // Presentismo por selector (todo el equipo)
-    const presentismo = rankNames.map(s => {
-      const rows = allAltasF.filter(r => r.selector === s && r.presente !== null);
-      return pct(rows.filter(r => r.presente).length, rows.length);
-    });
-    const order2 = rankNames.map((n, i) => [n, presentismo[i]]).sort((a, b) => b[1] - a[1]);
-    document.getElementById('rankPresentismo').innerHTML = order2.map(([n, p], i) => `
+    // Demora por selector (todo el equipo): menos días hábiles = mejor puesto.
+    // Solo selectores con dato de demora en el período.
+    const order2 = rankNames
+      .map(s => [s, allAltasF.filter(r => r.selector === s && r.demora != null)])
+      .filter(([, rows]) => rows.length)
+      .map(([s, rows]) => [s, demoraProm(rows)])
+      .sort((a, b) => a[1] - b[1]);
+    const maxDem = Math.max(1, ...order2.map(([, d]) => d));
+    document.getElementById('rankDemora').innerHTML = order2.map(([n, d], i) => `
       <li class="${isMe(n) ? 'me' : ''}">
         ${rankIdxHtml(i)}
         <span class="name" style="${rankColorCss(i)}">${nombreSel(n)}</span>
-        <span class="bar-track"><span class="bar-fill" style="width:${p * 100}%;background:${colorFor(n)};--d:${i * 70}ms"></span></span>
-        <span class="val" style="${rankColorCss(i)}">${fmtPct(p)}</span>
-      </li>`).join('');
+        <span class="bar-track"><span class="bar-fill" style="width:${d / maxDem * 100}%;background:${colorFor(n)};--d:${i * 70}ms"></span></span>
+        <span class="val" style="${rankColorCss(i)}">${fmtDias(d)}</span>
+      </li>`).join('') || '<li class="desc">Sin dato de demora en el período (desde dic 2026).</li>';
 
-    return { rankVolumen: rankOrder, rankPresentismo: order2 };
+    return { rankVolumen: rankOrder, rankDemora: order2 };
   }
 
   function renderCumplimiento(months) {

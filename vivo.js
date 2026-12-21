@@ -31,6 +31,7 @@ window.DatosVivos = (() => {
       D.altas = D.altas.filter(r => r.mes < ALTAS_DESDE).concat(a.value.map(f => ({
         selector: f.selector || '', regional: f.regional || '', zonal: f.zonal || '', local: f.local || '',
         fecha: f.fecha || '', mes: f.mes, presente: f.presente ?? null, marca: f.marca || '',
+        demora: f.demora ?? null,
       })));
       estado.altas = true;
     } else if (a.status === 'rejected') {
