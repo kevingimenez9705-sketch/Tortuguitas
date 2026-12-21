@@ -6,7 +6,9 @@
 // Solo LEE los mismos datos que ya usa el dashboard (window.ALTAS_DATA y
 // COMPETENCIAS_DATA): no modifica nada. Período fijo: enero a diciembre
 // 2026 (YEAR). Los textos hablan del trabajo en sí: altas, mejor mes,
-// regional, local y zonal con más altas, marca, presentismo y ranking.
+// regional, local y zonal con más altas, marca, demora, fuera de plazo,
+// cumplimiento y ranking (los mismos números que el dashboard, con los datos
+// en vivo del portal: se calcula al abrir el resumen).
 // No hay slide por día de la semana a propósito: en varios meses la fecha
 // de las altas viene cargada como día 1 del mes, así que daría un dato falso.
 //
@@ -24,6 +26,10 @@ window.ResumenAnual = (() => {
   const pct = (n, d) => (d > 0 ? Math.min(1, n / d) : 0); // mismo clamp que app.js
   const sum = (rows, k) => rows.reduce((a, r) => a + (r[k] || 0), 0);
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const fmtDias = (x) => x.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' d';
+  // Igual que app.js: demora en días hábiles y plazo por puesto (crew 3, encargado 5, gerente 7).
+  const demoraProm = (rows) => (rows.length ? Math.round(rows.reduce((a, r) => a + r.demora, 0) / rows.length * 10) / 10 : 0);
+  const limitePlazo = (p) => { p = (p || '').toUpperCase(); return p.startsWith('GERENTE') ? 7 : p.startsWith('ENCARGADO') ? 5 : 3; };
   const titleCase = (s) => String(s).toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
   function countBy(rows, keyFn) {
     const m = new Map();
@@ -106,7 +112,13 @@ window.ResumenAnual = (() => {
     const best = perMonth.reduce((a, b) => (b[1] > a[1] ? b : a));
     const activeMonths = perMonth.filter(([, n]) => n > 0).length;
 
-    const conDato = mine.filter(r => r.presente !== null);
+    // Demora y fuera de plazo (hay dato desde dic 2026, El Dojo).
+    const conDem = mine.filter(r => r.demora != null);
+    const conPlazo = conDem.filter(r => r.puesto);
+    const mesesDem = [...new Set(conDem.map(r => r.mes))].sort();
+    // Interanual: mismo período del año anterior, si está cargado.
+    const prevYear = String(+year - 1);
+    const prevRows = D.altas.filter(r => r.mes.startsWith(prevYear + '-') && (!set || set.has(r.selector)));
     // Marca predominante de cada regional / zonal / local: elige su foto o su logo.
     const conMarca = (key, keyFn = (r) => r[key]) => countBy(mine, keyFn).filter(([n]) => n).map(([n, v]) => {
       const rows = mine.filter(r => keyFn(r) === n);
@@ -118,10 +130,11 @@ window.ResumenAnual = (() => {
 
     // Rankings del equipo en el año (mismo criterio que los de app.js).
     const sels = [...new Set(yearAltas.map(r => r.selector))];
-    const rankPres = sels.map(s => {
-      const rows = yearAltas.filter(r => r.selector === s && r.presente !== null);
-      return [s, pct(rows.filter(r => r.presente).length, rows.length)];
-    }).sort((a, b) => b[1] - a[1]);
+    // Demora: menos días hábiles = mejor puesto (como el ranking del dashboard).
+    const rankDem = sels.map(s => [s, yearAltas.filter(r => r.selector === s && r.demora != null)])
+      .filter(([, rows]) => rows.length)
+      .map(([s, rows]) => [s, demoraProm(rows)])
+      .sort((a, b) => a[1] - b[1]);
     const cumYear = D.cumplimiento.filter(inYear);
     const rankCum = [...new Set(cumYear.map(r => r.selector))].map(s => {
       const rows = cumYear.filter(r => r.selector === s);
@@ -144,13 +157,16 @@ window.ResumenAnual = (() => {
       zonales: conMarca('zonal', r => nombreDojo(r.zonal)).slice(0, 3),
       sabores,
       extremas,
-      // Sin dato de presentismo en el año (p. ej. quien solo tiene meses de El Dojo): null = S/D.
-      presentismo: conDato.length ? pct(conDato.filter(r => r.presente).length, conDato.length) : null,
+      prevYear, prevTotal: prevRows.length,
+      demora: conDem.length ? demoraProm(conDem) : null,
+      nDem: conDem.length, mesesDem,
+      fuera: conPlazo.length ? pct(conPlazo.filter(r => r.demora > limitePlazo(r.puesto)).length, conPlazo.length) : null,
+      nFuera: conPlazo.filter(r => r.demora > limitePlazo(r.puesto)).length, nPlazo: conPlazo.length,
       cumplimiento: mineCum.length ? pct(sum(mineCum, 'enviados'), sum(mineCum, 'total')) : null,
       cumEnv: sum(mineCum, 'enviados'), cumTot: sum(mineCum, 'total'),
       single,
-      rankPres, rankCum,
-      posPres: pos(rankPres), posCum: pos(rankCum),
+      rankDem, rankCum,
+      posDem: pos(rankDem), posCum: pos(rankCum),
       // Equipo / grupo: ranking de cumplimiento (no por volumen de altas).
       ranking: (set ? rankCum.filter(([n]) => set.has(n)) : rankCum).slice(0, 8),
     };
@@ -194,6 +210,7 @@ window.ResumenAnual = (() => {
           <div class="wr-anim wr-giant" style="--d:.3s" data-count="${s.total}">0</div>
           <p class="wr-anim wr-big" style="--d:.5s">altas</p>
           <p class="wr-anim wr-lead" style="--d:.9s">Un promedio de <b>${fmtInt(s.avgMonth)}</b> por mes, en <b>${s.activeMonths}</b> ${s.activeMonths === 1 ? 'mes con altas' : 'meses con altas'}.</p>
+          ${s.prevTotal ? `<p class="wr-anim wr-small" style="--d:1.1s">${s.total >= s.prevTotal ? '▲ +' : '▼ '}${((s.total - s.prevTotal) / s.prevTotal * 100).toFixed(1).replace('.', ',')}% vs ${s.prevYear} (${fmtInt(s.prevTotal)} altas)</p>` : ''}
         </div>`,
     });
 
@@ -293,18 +310,30 @@ window.ResumenAnual = (() => {
         </div>`,
     });
 
-    // 8. Presentismo día 1 (si el año tiene dato) y cumplimiento
+    // 8. Demora y fuera de plazo (si el año tiene dato) y cumplimiento
     const R = 70, C = 2 * Math.PI * R;
-    if (s.presentismo != null) slides.push({
+    const mesesTxt = s.mesesDem.length === 1 ? MESES[+s.mesesDem[0].slice(5) - 1]
+      : `${MESES[+s.mesesDem[0]?.slice(5) - 1]} a ${MESES[+s.mesesDem[s.mesesDem.length - 1]?.slice(5) - 1]}`;
+    if (s.demora != null) slides.push({
       bg: ['#7b2ff7', '#12063a'],
       html: `
         <div class="wr-center">
-          <p class="wr-anim wr-kicker" style="--d:.1s">Presentismo día 1</p>
+          <p class="wr-anim wr-kicker" style="--d:.1s">Demora promedio</p>
+          <div class="wr-anim wr-giant" style="--d:.3s">${fmtDias(s.demora)}</div>
+          <p class="wr-anim wr-big" style="--d:.5s">días hábiles</p>
+          <p class="wr-anim wr-lead" style="--d:.7s">De la apertura de la vacante al primer día, en ${who ? `las altas ${de}` : 'tus altas'} de ${mesesTxt} (${fmtInt(s.nDem)} altas).</p>
+        </div>`,
+    });
+    if (s.fuera != null) slides.push({
+      bg: ['#ff6b35', '#3a0c00'],
+      html: `
+        <div class="wr-center">
+          <p class="wr-anim wr-kicker" style="--d:.1s">Fuera de plazo</p>
           <div class="wr-anim wr-ring" style="--d:.3s">
-            <svg viewBox="0 0 160 160"><circle cx="80" cy="80" r="${R}" class="wr-ring-bg"/><circle cx="80" cy="80" r="${R}" class="wr-ring-fg" style="--c:${C};--off:${C * (1 - s.presentismo)}"/></svg>
-            <span data-count="${s.presentismo}" data-fmt="pct">0%</span>
+            <svg viewBox="0 0 160 160"><circle cx="80" cy="80" r="${R}" class="wr-ring-bg"/><circle cx="80" cy="80" r="${R}" class="wr-ring-fg" style="--c:${C};--off:${C * (1 - s.fuera)}"/></svg>
+            <span data-count="${s.fuera}" data-fmt="pct">0%</span>
           </div>
-          <p class="wr-anim wr-lead" style="--d:.7s">De ${who ? `las altas ${de}` : 'tus altas'}, el <b>${fmtPct(s.presentismo)}</b> se presentó el primer día.</p>
+          <p class="wr-anim wr-lead" style="--d:.7s"><b>${fmtInt(s.nFuera)}</b> de <b>${fmtInt(s.nPlazo)}</b> altas pasaron el plazo (crew 3, encargado 5, gerente 7 días hábiles).</p>
         </div>`,
     });
     if (s.cumplimiento != null) slides.push({
@@ -323,7 +352,7 @@ window.ResumenAnual = (() => {
     // 9. Ranking (selector) o ranking de cumplimiento del equipo / grupo
     if (s.single) {
       const rows = [
-        ['Presentismo', s.posPres, s.rankPres.length],
+        ['Demora', s.posDem, s.rankDem.length],
         ['Cumplimiento', s.posCum, s.rankCum.length],
       ].filter(([, p]) => p > -1);
       const bestPos = Math.min(...rows.map(([, p]) => p));
@@ -406,7 +435,7 @@ window.ResumenAnual = (() => {
       ['Zonal', titleCase(z1[0]), false, foto(z1[0], z1[2], 'wr-face--xs')],
       ['Marca', top[0] === 'Sabores Express' ? 'Sabores' : 'Extremas', false,
         `<img class="wr-logo-xs" src="${top[0] === 'Sabores Express' ? LOGOS.Sabores : LOGOS.Extremas}" alt="" />`],
-      ['Presentismo', s.presentismo != null ? fmtPct(s.presentismo) : 'S/D'],
+      ['Demora', s.demora != null ? fmtDias(s.demora) : 'S/D'],
     ];
     if (s.cumplimiento != null) cells.push(['Cumplimiento', fmtPct(s.cumplimiento)]);
     // Celdas de ancho completo: el aura (arriba) y la última si quedó sola.
