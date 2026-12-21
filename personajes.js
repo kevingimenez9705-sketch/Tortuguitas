@@ -127,7 +127,7 @@ const TIROS = {
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-// Parámetros de prueba (?hora=13, ?fiestas=0/1): se leen al cargar porque después la URL cambia.
+// Parámetro de prueba (?fiestas=0/1): se lee al cargar porque después la URL cambia.
 const PRUEBA = new URLSearchParams(location.search);
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const tactil = window.matchMedia('(pointer: coarse)').matches;
@@ -1337,9 +1337,7 @@ const Mundo = (() => {
   const VEL = 4.4;
   const BORDE = 10.2;
   let renderer, escena, camara, foco, cielo, lienzo;
-  // Día/noche (hora de Argentina) y fiestas.
-  const hora = { amb: null, hemi: null, luna: null, lunaMesh: null, sol: null, estrellas: null, mats: [], color: '#141c40', fase: -1 };
-  let nieve = null;
+  let nieve = null; // fiestas
   let P = null;
   let raf = 0;
   let ultimo = 0;
@@ -1427,11 +1425,9 @@ const Mundo = (() => {
     escena.fog = new T.Fog('#141c40', 32, 95);
     camara = new T.PerspectiveCamera(42, 1, 0.1, 220);
 
-    hora.amb = new T.AmbientLight('#9fb0e8', 0.5);
-    hora.hemi = new T.HemisphereLight('#8fa2e0', '#2a2238', 0.9);
-    escena.add(hora.amb, hora.hemi);
+    escena.add(new T.AmbientLight('#9fb0e8', 0.5));
+    escena.add(new T.HemisphereLight('#8fa2e0', '#2a2238', 0.9));
     const luna = new T.DirectionalLight('#e4e9ff', 1.6);
-    hora.luna = luna;
     luna.position.set(-8, 20, 12);
     luna.castShadow = true;
     luna.shadow.mapSize.set(2048, 2048);
@@ -1457,8 +1453,6 @@ const Mundo = (() => {
     });
     cafeteria();
     if (esFiestas()) { arbolito(); nevar(); }
-    aplicarHora();
-    setInterval(aplicarHora, 60000);
     globo.el = document.createElement('div');
     globo.el.className = 'pj-globo';
     globo.el.hidden = true;
@@ -1507,7 +1501,6 @@ const Mundo = (() => {
     tex.repeat.set(Math.max(1, Math.round(w / 2.5)), Math.max(1, Math.round(h / 5)));
     tex.needsUpdate = true;
     const mat = new T.MeshStandardMaterial({ color, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.85, roughness: 0.9 });
-    hora.mats.push(mat); // de día las ventanas se apagan
     const b = new T.Mesh(new T.BoxGeometry(w, h, d), mat);
     b.position.set(x, y, z);
     return b;
@@ -1655,9 +1648,7 @@ const Mundo = (() => {
     const luna = new T.Mesh(new T.SphereGeometry(3.2, 24, 16), new T.MeshBasicMaterial({ color: '#fdf6d8', fog: false }));
     luna.position.set(-36, 40, -64);
     escena.add(luna);
-    hora.lunaMesh = luna;
-    hora.sol = new T.Mesh(new T.SphereGeometry(4.2, 24, 16), new T.MeshBasicMaterial({ color: '#fff1b8', fog: false }));
-    escena.add(hora.sol);
+
     const n = 600;
     const estrellas = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
@@ -1667,18 +1658,9 @@ const Mundo = (() => {
     }
     const geo = new T.BufferGeometry();
     geo.setAttribute('position', new T.Float32BufferAttribute(estrellas, 3));
-    hora.estrellas = new T.PointsMaterial({ color: '#dfe6ff', size: 0.45, fog: false, transparent: true });
-    escena.add(new T.Points(geo, hora.estrellas));
+    escena.add(new T.Points(geo, new T.PointsMaterial({ color: '#dfe6ff', size: 0.45, fog: false })));
   }
 
-  // Hora de Argentina (con ?hora=13 se puede forzar para probar).
-  function horaAR() {
-    const forzada = PRUEBA.get('hora');
-    if (forzada != null && !isNaN(+forzada)) return +forzada;
-    const p = new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date());
-    const v = (t) => +(p.find((x) => x.type === t) || {}).value || 0;
-    return v('hour') + v('minute') / 60;
-  }
   // Fiestas: diciembre hasta Reyes (6 de enero). Con ?fiestas=1/0 se fuerza.
   function esFiestas() {
     const f = PRUEBA.get('fiestas');
@@ -1687,38 +1669,6 @@ const Mundo = (() => {
     const mes = +p.find((x) => x.type === 'month').value, dia = +p.find((x) => x.type === 'day').value;
     return mes === 12 || (mes === 1 && dia <= 6);
   }
-  // dia: 0 noche → 1 día (amanece 6–8, atardece 18–20); dorado: luz de amanecer/atardecer.
-  function faseDia(h) {
-    const dia = h < 6 || h >= 20 ? 0 : h < 8 ? (h - 6) / 2 : h < 18 ? 1 : 1 - (h - 18) / 2;
-    const dorado = Math.max(0, 1 - Math.abs(h - 19)) + Math.max(0, 1 - Math.abs(h - 7));
-    return { dia: suave(Math.min(1, Math.max(0, dia))), dorado: Math.min(1, dorado), h };
-  }
-  const lerpC = (a, b, t) => '#' + new T.Color(a).lerp(new T.Color(b), t).getHexString();
-  function aplicarHora() {
-    if (!escena) return;
-    const { dia, dorado, h } = faseDia(horaAR());
-    hora.fase = dia;
-    hora.amb.intensity = 0.5 + dia * 1.1;
-    hora.amb.color.set(lerpC('#9fb0e8', '#ffffff', dia));
-    hora.hemi.intensity = 0.9 + dia * 1.1;
-    hora.hemi.color.set(lerpC('#8fa2e0', '#cfe6ff', dia));
-    hora.hemi.groundColor.set(lerpC('#2a2238', '#8a7a6a', dia));
-    hora.luna.intensity = 1.6 + dia * 1.6;
-    hora.luna.color.set(lerpC(lerpC('#e4e9ff', '#fff6e6', dia), '#ffb070', dorado * 0.7));
-    for (const m of hora.mats) m.emissiveIntensity = 0.85 - dia * 0.8;
-    hora.estrellas.opacity = 1 - dia;
-    hora.estrellas.visible = dia < 0.95;
-    hora.lunaMesh.visible = dia < 0.6;
-    // El sol cruza el cielo de este (6 h) a oeste (20 h).
-    const a = Math.min(1, Math.max(0, (h - 6) / 14)) * Math.PI;
-    hora.sol.position.set(Math.cos(a) * 70, 6 + Math.sin(a) * 50, -62);
-    hora.sol.material.color.set(lerpC('#fff1b8', '#ff9a4d', dorado));
-    hora.sol.visible = dia > 0.05;
-    const horizonte = lerpC(lerpC('#141c40', '#a9cdee', dia), '#e98a5f', dorado * 0.8);
-    escena.fog.color.set(horizonte);
-    pintarCielo(hora.color, { dia, dorado, horizonte });
-  }
-
   // Arbolito de fiestas con regalos (se toca como cualquier cosa de la azotea).
   function arbolito() {
     const x = 6.2, z = 4.6;
@@ -1776,16 +1726,13 @@ const Mundo = (() => {
     a.needsUpdate = true;
   }
 
-  function pintarCielo(color, f) {
-    hora.color = color;
-    if (!f) return aplicarHora(); // calcula la hora y vuelve a pintar
-    const { dia, dorado, horizonte } = f;
+  function pintarCielo(color) {
     if (cielo) cielo.dispose();
     cielo = lienzoCanvas(4, 256, (g, w, h) => {
       const grad = g.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, lerpC('#04060f', '#2f6fc4', dia));
-      grad.addColorStop(0.55, lerpC(lerpC('#111a3e', '#79b3ea', dia), '#c0607a', dorado * 0.6));
-      grad.addColorStop(1, lerpC(mezclar(mezclar(color, 0.25), 0.55, '#141c40'), horizonte, Math.max(dia, dorado) * 0.85));
+      grad.addColorStop(0, '#04060f');
+      grad.addColorStop(0.55, '#111a3e');
+      grad.addColorStop(1, mezclar(mezclar(color, 0.25), 0.55, '#141c40'));
       g.fillStyle = grad;
       g.fillRect(0, 0, w, h);
     });
