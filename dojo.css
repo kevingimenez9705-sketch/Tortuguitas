@@ -1,0 +1,60 @@
+/* ══════════════════════════════════════════════
+   Estética Dojo (portal de selección) — solo apariencia.
+   Se carga después de styles.css y resumen.css: no toca contenido,
+   foto, música ni secciones; solo colores, tipografía y tarjetas.
+   ══════════════════════════════════════════════ */
+:root{
+  --dojo-page:#f4f7fb; --dojo-card:#fff; --dojo-line:#dbe3ef; --dojo-ink:#172033; --dojo-muted:#64748b;
+  --dojo-purple:#42158b; --dojo-purple-dark:#27115e; --dojo-purple-soft:#f5f3ff; --dojo-purple-line:#ddd6fe;
+  --dojo-pink:#ee60b9; --dojo-pink-light:#fa78ca;
+  --dojo-hero:linear-gradient(115deg,#12052f,#27115e 58%,#4f1b8d);
+  --dojo-mono:'DM Mono',ui-monospace,monospace;
+  --text:var(--dojo-ink); --text-muted:var(--dojo-muted); --bg:var(--dojo-page);
+  --card:var(--dojo-card); --border:var(--dojo-line); --radius:16px;
+}
+body{background:var(--dojo-page);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;}
+
+/* Hero: degradé violeta del Dojo + brillo rosa; la tortuga y la foto siguen igual */
+.hero{background:var(--dojo-hero) !important;border-radius:20px;box-shadow:0 20px 50px rgba(18,5,47,.25);}
+.hero::before{content:"";position:absolute;right:-120px;top:-160px;width:460px;height:460px;border-radius:50%;
+  background:radial-gradient(circle,rgba(238,96,185,.32),transparent 65%);pointer-events:none;z-index:0;}
+.hero h1{font-weight:800;letter-spacing:-.045em;}
+.hero p{color:#cfc4f2;}
+.breadcrumb{font-family:var(--dojo-mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;
+  background:rgba(238,96,185,.14);color:var(--dojo-pink-light);border:1px solid rgba(250,120,202,.3);}
+.hero-avatar{box-shadow:0 0 0 3px rgba(250,120,202,.55),0 10px 24px rgba(0,0,0,.35);}
+.hero-badge{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(6px);}
+.dash-nav{color:#d8ccff;}
+
+/* Tarjetas: blancas, borde fino y sombra suave como el portal */
+.card,.kpi{background:var(--dojo-card);border:1px solid var(--dojo-line);border-radius:16px;
+  box-shadow:0 10px 30px rgba(15,23,42,.05);}
+.card h3{font-weight:800;letter-spacing:-.02em;}
+.section-label{color:var(--dojo-purple);font-family:var(--dojo-mono);letter-spacing:.14em;}
+.section-label::before{background:linear-gradient(90deg,var(--dojo-purple),var(--dojo-pink));}
+
+/* KPIs: número grande con letra ajustada, franja de color a la izquierda */
+.kpi{position:relative;overflow:hidden;border-top-width:1px !important;border-top-color:var(--dojo-line) !important;}
+.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(180deg,var(--dojo-purple),var(--dojo-pink));}
+.kpi .label{font-weight:800;letter-spacing:.08em;}
+.kpi .value{font-size:30px;letter-spacing:-.04em;}
+
+/* Filtros de período: segmentado tipo portal */
+.toolbar{background:var(--dojo-card);border:1px solid var(--dojo-line);border-radius:14px;box-shadow:0 10px 30px rgba(15,23,42,.05);}
+.toolbar label{font-family:var(--dojo-mono);letter-spacing:.12em;}
+.chip{font-weight:700;border-color:var(--dojo-line);}
+.chip:hover{border-color:var(--dojo-purple);}
+.chip.active{background:var(--dojo-purple);border-color:var(--dojo-purple);
+  box-shadow:0 6px 16px rgba(66,21,139,.3);}
+
+/* Rankings y tablas: fondo suave violeta en vez de gris azulado */
+.rank-list,.year-table-wrap{background:var(--dojo-purple-soft);border:1px solid var(--dojo-purple-line);}
+.rank-list .val,.year-table td{font-family:var(--dojo-mono);}
+.rank-list .bar-track{background:#fff;}
+.year-table td{border-top-color:rgba(66,21,139,.08);}
+.footer-note{font-family:var(--dojo-mono);}
+.btn-primary{background:var(--dojo-purple);}
+.btn-primary:hover{background:var(--dojo-purple-dark);}
+
+/* Paneles internos de gráficos (antes gris azulado) */
+.chart-wrap{background:linear-gradient(180deg,var(--dojo-purple-soft),#fff);border:1px solid var(--dojo-purple-line);}
