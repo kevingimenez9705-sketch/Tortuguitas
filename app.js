@@ -476,7 +476,6 @@
     renderZonas(altasF);
     renderKpis(altasF, months);
     renderAltasMes(months, altasF);
-    renderPesoMeses(months, altasF);
     renderTops(altasF);
     renderPiccola(months);
     const { rankVolumen, rankDemora } = renderPorSelector(months, altasF, allAltasF);
@@ -664,33 +663,6 @@
     if (!tot || !n) return '0%';
     const v = n / tot * 100;
     return v < 1 ? '<1%' : Math.round(v) + '%';
-  }
-
-  // "Cuánto representa cada mes": de todo el período (100%), qué parte puso
-  // cada mes, en altas y en vacantes. Explica por qué un mes chico mueve poco
-  // el promedio del año.
-  function renderPesoMeses(months, altasF) {
-    const box = document.getElementById('pesoMeses');
-    if (!box) return;
-    const cumMonths = cumplAnual(months) ? [] : activeCumMonths(months);
-    const filas = [
-      { titulo: 'Altas', meses: months, n: (m) => altasF.filter(r => r.mes === m).length },
-      { titulo: 'Vacantes (cumplimiento)', meses: cumMonths,
-        n: (m) => CUMPL.filter(r => r.mes === m).reduce((a, r) => a + (r.total || 0), 0) },
-    ];
-    const ult = months[months.length - 1];
-    box.innerHTML = filas.map(f => {
-      const vals = f.meses.map(m => ({ m, n: f.n(m) })).filter(x => x.n > 0);
-      const tot = vals.reduce((a, x) => a + x.n, 0);
-      if (vals.length < 2 || !tot) return '';
-      const segs = vals.map((x, i) => {
-        const w = x.n / tot * 100;
-        return `<span class="peso-seg${x.m === ult ? ' is-ult' : ''}" style="width:${w}%;opacity:${i % 2 ? 0.72 : 1}" title="${monthLabel(x.m)}: ${fmtInt(x.n)} · ${pctEntero(x.n, tot)}">${w >= 6 ? `${monthLabel(x.m).split(' ')[0]}<b>${pctEntero(x.n, tot)}</b>` : ''}</span>`;
-      }).join('');
-      const chips = vals.map(x => `<span class="peso-chip${x.m === ult ? ' is-ult' : ''}"><b>${monthLabel(x.m)}</b> ${pctEntero(x.n, tot)} <i>${fmtInt(x.n)}</i></span>`).join('');
-      return `<div class="peso-fila"><div class="peso-tit">${f.titulo} <span>${fmtInt(tot)} = 100%</span></div>
-        <div class="peso-barra">${segs}</div><div class="peso-chips">${chips}</div></div>`;
-    }).join('') || '<p class="desc">Elegí más de un mes para ver cuánto representa cada uno.</p>';
   }
 
   function renderAltasMes(months, altasF) {
@@ -892,18 +864,40 @@
       return { s, altas: altas.length, altasRech, vac, faltan: Math.max(0, vac - env), semanas, rz, cp: cp.length, fuera: fueraPlazo(cp).length };
     }).filter(f => f.altas || f.vac).sort((a, b) => b.altas - a.altas);
     const num = (x) => fmtInt(x);
-    el.innerHTML = `<thead><tr><th>Selector</th><th>Vacantes</th><th>Altas</th><th>Altas / semana</th><th>Sin cubrir</th><th>Rechazo zonal</th><th>Fuera de plazo</th></tr></thead><tbody>`
-      + filas.map(f => `<tr${isMe(f.s) ? ' class="me"' : ''}>
-        <td class="anio">${nombreSel(f.s)}</td>
-        <td>${f.vac ? num(f.vac) : '—'}</td>
-        <td class="total">${num(f.altas)}</td>
-        <td class="var">${f.semanas ? (f.altas / f.semanas).toFixed(1).replace('.', ',') : '—'}<small>${f.semanas ? `${f.semanas} sem.` : ''}</small></td>
-        <td>${f.vac ? num(f.faltan) : '—'}</td>
-        <td class="var">${hayRech ? pctTxt(f.rz, f.rz + f.altasRech) : '—'}<small>${hayRech ? `${num(f.rz)} rechazos` : ''}</small></td>
-        <td class="var">${pctTxt(f.fuera, f.cp)}<small>${f.cp ? `${num(f.fuera)} de ${num(f.cp)}` : ''}</small></td>
-      </tr>`).join('') + '</tbody>';
+    const dec = (x) => x.toFixed(1).replace('.', ',');
+    const maxSem = Math.max(1, ...filas.map(f => f.semanas ? f.altas / f.semanas : 0));
+    // Promedio del equipo (marca vertical en cada barra) para comparar de un vistazo.
+    const sum = (k) => filas.reduce((a, f) => a + f[k], 0);
+    const eq = {
+      cub: pct(sum('vac') - sum('faltan'), sum('vac')),
+      rech: pct(sum('rz'), sum('rz') + sum('altasRech')),
+      fuera: pct(sum('fuera'), sum('cp')),
+      sem: sum('semanas') ? sum('altas') / sum('semanas') : 0,
+    };
+    const barra = (lbl, val, w, color, sub, marca) => `
+      <div class="sr-met">
+        <div class="sr-met-top"><span>${lbl}</span><b>${val}</b></div>
+        <div class="sr-track"><span class="sr-fill" style="width:${Math.max(0, Math.min(100, w))}%;background:${color}"></span>${marca != null ? `<i class="sr-mark" style="left:${Math.min(100, marca)}%" title="Promedio del equipo"></i>` : ''}</div>
+        ${sub ? `<div class="sr-met-sub">${sub}</div>` : ''}
+      </div>`;
+    el.innerHTML = filas.map((f, i) => {
+      const c = THEME.base;
+      const sem = f.semanas ? f.altas / f.semanas : 0;
+      const cub = pct(f.vac - f.faltan, f.vac);
+      const rech = pct(f.rz, f.rz + f.altasRech);
+      const fuera = pct(f.fuera, f.cp);
+      return `<div class="sr-card${isMe(f.s) ? ' me' : ''}" style="--c:${c};--i:${i}">
+        <div class="sr-head"><span class="sr-dot"></span><span class="sr-name">${nombreSel(f.s)}</span></div>
+        <div class="sr-big">${num(f.altas)}<small>altas</small></div>
+        <div class="sr-ctx">${f.vac ? `${num(f.vac)} vacantes · ${num(f.faltan)} sin cubrir` : 'Sin vacantes en el período'}</div>
+        ${barra('Altas por semana', f.semanas ? dec(sem) : '—', sem / maxSem * 100, THEME.base, f.semanas ? `${f.semanas} semanas con vacantes` : '', eq.sem / maxSem * 100)}
+        ${barra('Cubiertas', f.vac ? fmtPct(cub) : '—', cub * 100, THEME.light, '', eq.cub * 100)}
+        ${barra('Rechazo zonal', hayRech && f.altasRech + f.rz ? fmtPct(rech) : '—', rech * 100, THEME.light, hayRech ? `${num(f.rz)} rechazos` : '', hayRech ? eq.rech * 100 : null)}
+        ${barra('Fuera de plazo', f.cp ? fmtPct(fuera) : '—', fuera * 100, THEME.base, f.cp ? `${num(f.fuera)} de ${num(f.cp)} altas` : '', f.cp ? eq.fuera * 100 : null)}
+      </div>`;
+    }).join('') || '<p class="desc">Sin datos en el período.</p>';
     const desc = document.getElementById('selResumenDesc');
-    if (desc) desc.textContent = 'Equipo activo · Altas / semana: altas sobre las semanas con vacantes asignadas · Rechazo zonal: rechazos sobre (rechazos + altas), desde dic 2026'
+    if (desc) desc.textContent = 'Equipo activo · la marca en cada barra es el promedio del equipo · Rechazo zonal: rechazos sobre (rechazos + altas), desde dic 2026'
       + (hayRech ? '' : ' · sin dato de rechazos ni plazos antes de dic 2026');
   }
 
@@ -911,15 +905,26 @@
     const el = document.getElementById('plazoPuesto');
     if (!el) return;
     const cp = conPlazo(altasF);
-    if (!cp.length) { el.innerHTML = '<tbody><tr><td>Sin dato de plazo en el período (desde dic 2026).</td></tr></tbody>'; return; }
+    if (!cp.length) { el.innerHTML = '<p class="desc">Sin dato de plazo en el período (desde dic 2026).</p>'; return; }
     const grupos = ['Crew', 'Encargado', 'Gerente'].map(g => {
       const rows = cp.filter(r => grupoPuesto(r.puesto) === g);
       return { g, lim: limitePlazo(g), n: rows.length, fuera: fueraPlazo(rows).length, prom: demoraProm(rows) };
     }).filter(x => x.n);
     const tot = { n: cp.length, fuera: fueraPlazo(cp).length };
-    el.innerHTML = `<thead><tr><th>Puesto</th><th>Plazo</th><th>Altas</th><th>Demora prom.</th><th>Fuera de plazo</th><th>%</th></tr></thead><tbody>`
-      + grupos.map(x => `<tr><td class="anio">${x.g}</td><td>${x.lim} d</td><td>${fmtInt(x.n)}</td><td>${fmtDias(x.prom)}</td><td>${fmtInt(x.fuera)}</td><td class="total">${pctTxt(x.fuera, x.n)}</td></tr>`).join('')
-      + `<tr><td class="anio">Total</td><td></td><td>${fmtInt(tot.n)}</td><td>${fmtDias(demoraProm(cp))}</td><td>${fmtInt(tot.fuera)}</td><td class="total">${pctTxt(tot.fuera, tot.n)}</td></tr></tbody>`;
+    const fila = (titulo, sub, n, fuera) => {
+      const pf = pct(fuera, n) * 100, pe = 100 - pf;
+      return `<div class="pz-row">
+        <div class="pz-lbl"><b>${titulo}</b><span>${sub}</span></div>
+        <div class="pz-bar">
+          <span class="pz-ok" style="width:${pe}%">${pe >= 12 ? `${Math.round(pe)}% en plazo` : ''}</span>
+          <span class="pz-out" style="width:${pf}%">${pf >= 12 ? `${Math.round(pf)}% fuera` : ''}</span>
+        </div>
+        <div class="pz-val"><b>${fmtInt(fuera)}</b><span>de ${fmtInt(n)}</span></div>
+      </div>`;
+    };
+    el.innerHTML = `<div class="pz-hero"><b>${fmtPct(pct(tot.fuera, tot.n))}</b><span>de las altas del período llegó fuera de plazo (${fmtInt(tot.fuera)} de ${fmtInt(tot.n)})</span></div>`
+      + grupos.map(x => fila(x.g, `plazo ${x.lim} d · prom. ${fmtDias(x.prom)}`, x.n, x.fuera)).join('')
+      + `<div class="pz-leg"><span><i class="pz-ok"></i>En plazo</span><span><i class="pz-out"></i>Fuera de plazo</span></div>`;
   }
 
   function renderCumplimiento(months) {

@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Altas de personal · Dashboard</title>
-<link rel="stylesheet" href="styles.css?v=20261201" />
+<link rel="stylesheet" href="styles.css?v=20261221" />
 <link rel="stylesheet" href="resumen.css?v=20261201" />
 <script src="vendor/chart.umd.min.js"></script>
 </head>
@@ -95,12 +95,6 @@
   <div class="kpis" id="kpis"></div>
 
   <div class="card" style="margin-bottom:16px;">
-    <h3>Cuánto representa cada mes</h3>
-    <p class="desc">Del total del período (100%), qué parte puso cada mes. Un mes con pocas vacantes mueve poco el cumplimiento promedio.</p>
-    <div id="pesoMeses"></div>
-  </div>
-
-  <div class="card" style="margin-bottom:16px;">
     <h3>Altas totales por mes</h3>
     <div class="chart-wrap"><canvas id="chartAltasMes"></canvas></div>
   </div>
@@ -147,15 +141,15 @@
     <p class="desc">Promedio de días hábiles de apertura a primer día (menos es mejor)</p>
     <ul class="rank-list" id="rankDemora"></ul>
   </div>
-  <div class="card year-card" style="margin-bottom:16px;">
+  <div class="card" style="margin-bottom:16px;">
     <h3>Resumen por selector</h3>
     <p class="desc" id="selResumenDesc">Volumen en contexto, calidad y plazos de cada selector</p>
-    <div class="year-table-wrap"><table class="year-table" id="selResumen"></table></div>
+    <div class="sr-grid" id="selResumen"></div>
   </div>
-  <div class="card year-card" style="margin-bottom:16px;">
+  <div class="card" style="margin-bottom:16px;">
     <h3>Fuera de plazo por puesto</h3>
     <p class="desc">Altas que superaron el plazo de días hábiles de apertura a primer día: crew 3, encargado 5, gerente 7</p>
-    <div class="year-table-wrap"><table class="year-table" id="plazoPuesto"></table></div>
+    <div id="plazoPuesto"></div>
   </div>
 
   <div class="section-label">Cumplimiento de selección</div>
@@ -184,6 +178,6 @@
 <script src="zonas.js?v=20261122"></script>
 <script src="supabase.js?v=20261019"></script>
 <script src="vivo.js?v=20261221b"></script>
-<script src="app.js?v=20261221d"></script>
+<script src="app.js?v=20261221e"></script>
 </body>
 </html>
