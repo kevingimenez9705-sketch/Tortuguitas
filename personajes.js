@@ -368,8 +368,11 @@ const Musica = (() => {
         lp.type = 'lowpass';
         lp.frequency.value = 3200;
         master = ctx.createGain();
-        master.gain.value = 1;
-        master.connect(lp).connect(ctx.destination);
+        master.gain.value = 3; // bien audible; el compresor evita que sature
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -14;
+        comp.ratio.value = 4;
+        master.connect(lp).connect(comp).connect(ctx.destination);
         ruido = ctx.createBuffer(1, ctx.sampleRate * 0.1, ctx.sampleRate);
         const d = ruido.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
