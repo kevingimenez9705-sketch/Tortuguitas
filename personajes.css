@@ -1138,3 +1138,9 @@ body.pj.pj--jugando{overflow:hidden;}
 /* Insignias de logros sobre cada personaje de la azotea */
 .pj-npc-ins{font-style:normal;margin-left:5px;letter-spacing:1px;}
 .pj-npc-ins:empty{display:none;}
+/* Emotes, contador de CV dorados y botón de música */
+.pj-mundo.pj--cementerio .pj-gesto--emote{display:none !important;}
+.pj-cvs,.pj-musica{display:flex;align-items:center;gap:6px;padding:8px 12px;font-size:14px;color:var(--pj-texto);font-weight:700;pointer-events:auto;}
+.pj-cvs b{color:#ffd34d;}
+.pj-musica{cursor:pointer;font-size:18px;border:0;font-family:inherit;}
+.pj-hud-periodo{margin-left:auto;}
