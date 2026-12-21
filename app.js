@@ -874,8 +874,10 @@
     const cumF = DATA.cumplimiento.filter(r => months.includes(r.mes));
     const rech = (DATA.rechazos || []).filter(r => months.includes(r.mes));
     const hayRech = rech.length > 0;
-    // Solo el equipo activo (sin los que ya no están: EX_EQUIPO).
-    const nombres = [...new Set([...rankNames, ...cumF.map(r => r.selector)])].filter(s => s && !EX_EQUIPO.has(s));
+    // Solo los selectores activos: sin los que ya no están (EX_EQUIPO) ni quienes
+    // siguen en el equipo pero ya no seleccionan (NO_SELECTOR).
+    const NO_SELECTOR = new Set(['Agustin']);
+    const nombres = [...new Set([...rankNames, ...cumF.map(r => r.selector)])].filter(s => s && !EX_EQUIPO.has(s) && !NO_SELECTOR.has(s));
     // El rechazo zonal existe solo en los meses con dato: se compara contra las altas de esos meses.
     const mesesRech = new Set(rech.map(r => r.mes));
     const filas = nombres.map(s => {
