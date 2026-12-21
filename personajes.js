@@ -127,7 +127,7 @@ const TIROS = {
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-// Parámetros de prueba (?hora=13, ?fiestas=0/1): se leen al cargar porque después la URL cambia.
+// Parámetro de prueba (?fiestas=0/1): se lee al cargar porque después la URL cambia.
 const PRUEBA = new URLSearchParams(location.search);
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const tactil = window.matchMedia('(pointer: coarse)').matches;
@@ -1160,12 +1160,67 @@ const alAzar = (lista) => lista[Math.floor(Math.random() * lista.length)];
 
 /* ───────────── Objetos de cada parada ───────────── */
 
+// Cartel plano con texto pintado (carteles, números del podio, neones).
+function cartelito(texto, w, h, { color = '#ffffff', fondo = null, brillo = null, fuente = 'bold 120px "Bungee", "Arial Black", sans-serif', px = 256 } = {}) {
+  const lienzo = document.createElement('canvas');
+  lienzo.width = px;
+  lienzo.height = Math.round((px * h) / w);
+  const c = lienzo.getContext('2d');
+  if (fondo) { c.fillStyle = fondo; c.fillRect(0, 0, lienzo.width, lienzo.height); }
+  c.font = fuente;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  if (brillo) { c.shadowColor = brillo; c.shadowBlur = 16; }
+  c.fillStyle = color;
+  // Achica la letra hasta que entre.
+  let k = 1;
+  while (c.measureText(texto).width * k > lienzo.width * 0.9 && k > 0.2) k -= 0.05;
+  c.setTransform(k, 0, 0, k, lienzo.width / 2 * (1 - k), lienzo.height / 2 * (1 - k));
+  c.fillText(texto, lienzo.width / 2, lienzo.height / 2 + 4);
+  const tex = new T.CanvasTexture(lienzo);
+  tex.colorSpace = T.SRGBColorSpace;
+  return new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: tex, transparent: !fondo }));
+}
+// Gorro de fiestas sobre la cabeza de cada personaje (va en el torso, así
+// acompaña el movimiento). [alto, z, escala] según el personaje.
+const GORRO = { tortuga: [1.84, 0.07, 1.15], rata: [1.53, 0.0, 1.0], april: [1.62, -0.02, 1.0], fantasma: [1.5, 0, 1.25] };
+function vestir(P, m) {
+  if (!esFiestas() || !GORRO[m.personaje]) return P;
+  const [y, z, e] = GORRO[m.personaje];
+  const g = grupo(0, y, z);
+  g.add(rot(anillo(0.19, 0.06, '#f5f2ea', 0, 0, 0), Math.PI / 2));
+  const cono = malla(new T.ConeGeometry(0.18, 0.42, 16), '#d63b3b', 0, 0.2, -0.04);
+  cono.rotation.x = -0.45;
+  g.add(cono);
+  g.add(esfera(0.06, '#f5f2ea', 0, 0.38, -0.16, 10));
+  g.rotation.x = -0.12;
+  g.scale.setScalar(e);
+  P.torso.add(g);
+  return P;
+}
+// Fiestas: diciembre hasta Reyes (6 de enero). Con ?fiestas=1/0 se fuerza.
+function esFiestas() {
+  const f = PRUEBA.get('fiestas');
+  if (f != null) return f === '1';
+  const p = new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', month: 'numeric', day: 'numeric' }).formatToParts(new Date());
+  const mes = +p.find((x) => x.type === 'month').value, dia = +p.find((x) => x.type === 'day').value;
+  return mes === 12 || (mes === 1 && dia <= 6);
+}
+
 function objeto(tipo) {
   const g = new T.Group();
   if (tipo === 'pizzas') {
     g.add(caja(1.3, 0.5, 1.0, '#8a5a32', 0, 0.25, 0, 0.05));
     for (let i = 0; i < 6; i++) g.add(rot(caja(0.95, 0.11, 0.95, '#f3ede0', ((i * 37) % 7 - 3) * 0.02, 0.56 + i * 0.12, ((i * 53) % 5 - 2) * 0.02, 0.02), 0, ((i * 29) % 9 - 4) * 0.05));
-    g.add(cil(0.24, 0.24, 0.012, '#c0392b', 0, 1.22, 0, 24));
+    // Pizza de muzza con pepperoni arriba de todo y el cajón rotulado.
+    g.add(cil(0.4, 0.41, 0.05, '#d9973f', 0, 1.25, 0, 28));
+    g.add(cil(0.35, 0.35, 0.05, '#f6d36b', 0, 1.265, 0, 28));
+    for (let i = 0; i < 8; i++) { const a = i * 2.39, r = 0.1 + (i % 3) * 0.08; g.add(cil(0.045, 0.045, 0.02, '#b83a2a', Math.cos(a) * r, 1.295, Math.sin(a) * r, 12)); }
+    for (let k = 0; k < 3; k++) g.add(rot(caja(0.7, 0.006, 0.008, '#c98a3a', 0, 1.293, 0, 0.002), 0, (k * Math.PI) / 3));
+    for (let i = 0; i < 4; i++) g.add(esfera(0.022, '#3f8f3a', Math.cos(i * 1.7) * 0.2, 1.3, Math.sin(i * 1.7) * 0.2, 6));
+    const rotulo = cartelito('PIZZA', 0.9, 0.28, { color: '#ffe9c4', fondo: '#7a4a28' });
+    rotulo.position.set(0, 0.26, 0.506);
+    g.add(rotulo);
   } else if (tipo === 'reloj') {
     g.add(cil(0.06, 0.06, 1.0, '#6b7280', 0, 0.5, 0, 10));
     g.add(caja(0.72, 0.9, 0.4, '#d9dde6', 0, 1.35, 0, 0.06));
@@ -1179,6 +1234,10 @@ function objeto(tipo) {
     horaria.rotation.z = -0.5;
     g.add(minutero, horaria);
     g.userData.agujas = [minutero, horaria];
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; g.add(rot(caja(i % 3 ? 0.012 : 0.02, i % 3 ? 0.035 : 0.055, 0.01, '#3b4352', Math.sin(a) * 0.205, 1.52 + Math.cos(a) * 0.205, 0.23, 0.003), 0, 0, -a)); }
+    g.add(rot(cil(0.022, 0.022, 0.03, '#c0392b', 0, 1.52, 0.245, 10), Math.PI / 2));
+    g.add(cil(0.22, 0.26, 0.06, '#4b5260', 0, 0.03, 0, 18)); // base
+    g.add(esfera(0.07, '#f0c419', 0, 1.84, 0, 12)); // campanita
     g.add(caja(0.32, 0.04, 0.02, '#333333', 0, 1.06, 0.205, 0.01));
     g.add(rot(caja(0.18, 0.26, 0.012, '#f0c419', 0.03, 1.14, 0.215, 0.005), 0, 0, 0.12));
   } else if (tipo === 'diana') {
@@ -1187,6 +1246,16 @@ function objeto(tipo) {
       g.add(rot(cil(r, r, 0.06, c, 0, 1.36, i * 0.008, 32), Math.PI / 2));
     });
     for (let k = 0; k < 4; k++) g.add(rot(caja(0.26, 0.05, 0.02, '#9aa3b2', 0.16, 1.46, 0.09, 0.01), 0, 0, (k * Math.PI) / 4));
+    // Dardos clavados y travesaño del atril.
+    [[0.04, 1.4, '#3c7be0'], [-0.2, 1.24, '#f2c230'], [0.24, 1.55, '#6fbf4a']].forEach(([x, y, c]) => {
+      const d = grupo(x, y, 0.06);
+      d.add(rot(cil(0.012, 0.012, 0.22, '#d6dbe4', 0, 0, 0.11, 6), Math.PI / 2));
+      d.add(rot(cil(0.022, 0.022, 0.08, '#2b2f3a', 0, 0, 0.2, 8), Math.PI / 2));
+      for (let k = 0; k < 2; k++) d.add(rot(caja(0.1, 0.004, 0.07, c, 0, 0, 0.26, 0.002), 0, 0, (k * Math.PI) / 2));
+      d.rotation.set(0.15, x * 0.6, 0);
+      g.add(d);
+    });
+    g.add(caja(0.86, 0.06, 0.06, '#7a5230', 0, 0.55, -0.2, 0.02));
   } else if (tipo === 'carrito') {
     g.add(caja(1.6, 0.8, 0.9, '#d8473f', 0, 0.68, 0, 0.06));
     g.add(caja(1.72, 0.06, 1.0, '#f3ede0', 0, 1.1, 0, 0.02));
@@ -1195,12 +1264,25 @@ function objeto(tipo) {
       g.add(cil(0.03, 0.03, 1.0, '#cfd4dd', 0.76 * sx, 1.62, 0.44 * sz, 8));
     }
     for (let i = 0; i < 6; i++) g.add(rot(caja(0.29, 0.06, 1.12, i % 2 ? '#ffffff' : '#d8473f', -0.72 + i * 0.29, 2.14, 0, 0.01), 0.12));
+    // Volado del toldo, aderezos, servilletero, manija y cartel del menú.
+    for (let i = 0; i < 12; i++) g.add(rot(malla(new T.ConeGeometry(0.075, 0.12, 4), i % 2 ? '#ffffff' : '#d8473f', -0.79 + i * 0.145, 2.0, 0.6), Math.PI, Math.PI / 4));
+    [['#d63b3b', -0.45], ['#f2c230', -0.3]].forEach(([c, x]) => { g.add(cil(0.045, 0.05, 0.2, c, x, 1.23, 0.2, 10)); g.add(malla(new T.ConeGeometry(0.03, 0.07, 8), c, x, 1.365, 0.2)); });
+    g.add(caja(0.18, 0.14, 0.09, '#cfd4dd', 0.4, 1.2, 0.2, 0.01));
+    g.add(caja(0.14, 0.1, 0.05, '#ffffff', 0.4, 1.25, 0.2, 0.005));
+    g.add(rot(cil(0.025, 0.025, 0.85, '#cfd4dd', 0.98, 0.95, 0, 8), Math.PI / 2));
+    const menu = cartelito('MENÚ', 0.9, 0.36, { color: '#fff3d6', fondo: '#2a1a14' });
+    menu.position.set(0, 0.72, 0.456);
+    g.add(menu);
   } else if (tipo === 'hamburguesa') {
     g.add(cil(0.6, 0.7, 0.5, '#3b4352', 0, 0.25, 0, 20));
     g.add(cil(0.62, 0.58, 0.18, '#d9973f', 0, 0.6, 0, 24));
     g.add(cil(0.66, 0.66, 0.16, '#5b3418', 0, 0.77, 0, 24));
     g.add(rot(caja(1.2, 0.04, 1.2, '#f4c430', 0, 0.87, 0, 0.01), 0, Math.PI / 4));
     g.add(cil(0.7, 0.68, 0.05, '#6fbf4a', 0, 0.91, 0, 24));
+    for (let i = 0; i < 4; i++) g.add(cil(0.2, 0.2, 0.03, '#d63b3b', Math.cos(i * 1.57 + 0.4) * 0.38, 0.95, Math.sin(i * 1.57 + 0.4) * 0.38, 16)); // tomate
+    for (let i = 0; i < 3; i++) g.add(rot(anillo(0.13, 0.018, '#f1e6f5', Math.cos(i * 2.1) * 0.25, 0.94, Math.sin(i * 2.1) * 0.25), Math.PI / 2)); // cebolla
+    g.add(cil(0.012, 0.012, 0.35, '#e8d8b0', 0, 1.5, 0, 6)); // palillo con banderita
+    g.add(caja(0.16, 0.1, 0.01, '#d63b3b', 0.08, 1.62, 0, 0.003));
     const pan = malla(new T.SphereGeometry(0.64, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), '#e0a24a', 0, 0.94, 0);
     pan.scale.y = 0.75;
     g.add(pan);
@@ -1213,11 +1295,18 @@ function objeto(tipo) {
     // Mira al centro de la azotea: +x queda a la izquierda de quien lo mira.
     g.add(caja(0.8, 0.6, 0.8, '#aeb6c2', 0.84, 0.3, 0, 0.04));
     g.add(caja(0.8, 0.4, 0.8, '#c27c45', -0.84, 0.2, 0, 0.04));
+    [['1', 0, 0.62, '#7a5a10'], ['2', 0.84, 0.32, '#4b5260'], ['3', -0.84, 0.22, '#6b3a1c']].forEach(([n, x, y, c]) => {
+      const num = cartelito(n, 0.36, 0.3, { color: c });
+      num.position.set(x, y, 0.405);
+      g.add(num);
+    });
     const copa = new T.Group(); // gira y sube al tocar el podio
     copa.add(cil(0.13, 0.15, 0.06, '#f4d35e', 0, 0.93, 0, 16));
     copa.add(cil(0.03, 0.03, 0.14, '#f4d35e', 0, 1.03, 0, 8));
     copa.add(cil(0.2, 0.1, 0.26, '#f4d35e', 0, 1.22, 0, 20));
     for (const s of [-1, 1]) copa.add(rot(anillo(0.08, 0.02, '#f4d35e', 0.21 * s, 1.24, 0), 0, Math.PI / 2));
+    copa.add(cil(0.2, 0.2, 0.025, '#e0b83c', 0, 1.36, 0, 20));
+    copa.add(malla(new T.OctahedronGeometry(0.06), brilla('#fff0a0', 1.2), 0, 1.24, 0.19));
     g.add(copa);
     g.userData.copa = copa;
   } else if (tipo === 'terminal') {
@@ -1337,9 +1426,7 @@ const Mundo = (() => {
   const VEL = 4.4;
   const BORDE = 10.2;
   let renderer, escena, camara, foco, cielo, lienzo;
-  // Día/noche (hora de Argentina) y fiestas.
-  const hora = { amb: null, hemi: null, luna: null, lunaMesh: null, sol: null, estrellas: null, mats: [], color: '#141c40', fase: -1 };
-  let nieve = null;
+  let nieve = null; // fiestas
   let P = null;
   let raf = 0;
   let ultimo = 0;
@@ -1427,11 +1514,9 @@ const Mundo = (() => {
     escena.fog = new T.Fog('#141c40', 32, 95);
     camara = new T.PerspectiveCamera(42, 1, 0.1, 220);
 
-    hora.amb = new T.AmbientLight('#9fb0e8', 0.5);
-    hora.hemi = new T.HemisphereLight('#8fa2e0', '#2a2238', 0.9);
-    escena.add(hora.amb, hora.hemi);
+    escena.add(new T.AmbientLight('#9fb0e8', 0.5));
+    escena.add(new T.HemisphereLight('#8fa2e0', '#2a2238', 0.9));
     const luna = new T.DirectionalLight('#e4e9ff', 1.6);
-    hora.luna = luna;
     luna.position.set(-8, 20, 12);
     luna.castShadow = true;
     luna.shadow.mapSize.set(2048, 2048);
@@ -1457,8 +1542,6 @@ const Mundo = (() => {
     });
     cafeteria();
     if (esFiestas()) { arbolito(); nevar(); }
-    aplicarHora();
-    setInterval(aplicarHora, 60000);
     globo.el = document.createElement('div');
     globo.el.className = 'pj-globo';
     globo.el.hidden = true;
@@ -1507,7 +1590,6 @@ const Mundo = (() => {
     tex.repeat.set(Math.max(1, Math.round(w / 2.5)), Math.max(1, Math.round(h / 5)));
     tex.needsUpdate = true;
     const mat = new T.MeshStandardMaterial({ color, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.85, roughness: 0.9 });
-    hora.mats.push(mat); // de día las ventanas se apagan
     const b = new T.Mesh(new T.BoxGeometry(w, h, d), mat);
     b.position.set(x, y, z);
     return b;
@@ -1544,6 +1626,11 @@ const Mundo = (() => {
     tanque.add(cil(1.1, 1.1, 1.8, '#8a5d3b', 0, 3.15, 0, 22));
     [2.6, 3.2, 3.8].forEach((y) => tanque.add(rot(anillo(1.11, 0.04, '#3b3b40', 0, y, 0), Math.PI / 2)));
     tanque.add(malla(new T.ConeGeometry(1.25, 0.8, 22), '#5b3c28', 0, 4.45, 0));
+    // Escalera de servicio, tapa y caño de bajada.
+    for (const s of [-1, 1]) tanque.add(cil(0.025, 0.025, 4.1, '#2b2f3a', 0.2 * s, 2.05, 1.16, 6));
+    for (let y = 0.3; y < 4.1; y += 0.34) tanque.add(rot(cil(0.018, 0.018, 0.4, '#2b2f3a', 0, y, 1.16, 6), 0, 0, Math.PI / 2));
+    tanque.add(cil(0.12, 0.12, 0.08, '#3d3029', 0, 4.86, 0, 10));
+    tanque.add(cil(0.07, 0.07, 2.2, '#4b5260', -0.75, 1.1, 0.3, 8));
     escena.add(tanque);
     obstaculos.push({ x: -8.6, z: -8.6, r: 1.5 });
     registrarProp('tanque', tanque, { x: -8.6, z: -8.6, alto: 4.9, r: 1.4, h: 5, anim: 'tiembla', emoji: '💧' });
@@ -1552,6 +1639,9 @@ const Mundo = (() => {
       const aire = grupo(x, 0, z);
       aire.add(caja(1.4, 0.9, 1.0, '#9aa3b2', 0, 0.45, 0, 0.06));
       aire.add(cil(0.32, 0.32, 0.02, '#2b2f3a', 0, 0.91, 0, 20));
+      for (let k = 0; k < 6; k++) aire.add(caja(1.2, 0.025, 0.01, '#6b7280', 0, 0.18 + k * 0.11, 0.505, 0.004)); // rejilla
+      aire.add(cil(0.06, 0.06, 0.5, '#cfd4dd', 0.55, 0.25, -0.6, 8));
+      aire.add(rot(cil(0.06, 0.06, 0.25, '#cfd4dd', 0.55, 0.5, -0.5, 8), Math.PI / 2));
       const helice = grupo(0, 0.93, 0); // gira al tocarlo
       for (let k = 0; k < 3; k++) helice.add(rot(caja(0.5, 0.015, 0.09, '#cfd4dd', 0, 0, 0, 0.01), 0, (k * Math.PI * 2) / 3));
       aire.add(helice);
@@ -1582,6 +1672,29 @@ const Mundo = (() => {
     escena.add(lampara);
     obstaculos.push({ x: -0.7, z: 9.9, r: 0.95 }, { x: 0.7, z: 9.9, r: 0.95 });
     [[-9.4, 6.4], [-9.4, 7.4]].forEach(([x, z]) => { escena.add(cil(0.18, 0.18, 0.8, '#7d8594', x, 0.4, z, 12)); obstaculos.push({ x, z, r: 0.3 }); });
+    // Detalles del piso: pilares del pretil, charcos, rejillas y ventilaciones.
+    for (let k = -10; k <= 10; k += 2.5) for (const s of [-1, 1]) {
+      escena.add(caja(0.55, 0.72, 0.55, '#7a4236', k, 0.36, 11.25 * s, 0.03));
+      escena.add(caja(0.55, 0.72, 0.55, '#7a4236', 11.25 * s, 0.36, k, 0.03));
+    }
+    const charco = new T.MeshStandardMaterial({ color: '#7f8fc4', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.22, depthWrite: false });
+    [[2.6, 2.4, 1.1, 0.6], [-3.8, 2.8, 0.8, 0.5], [6.2, -7.8, 1.0, 0.7], [-6.5, -6.4, 0.6, 0.4]].forEach(([x, z, a, b]) => {
+      const c = new T.Mesh(new T.CircleGeometry(1, 24), charco);
+      c.rotation.x = -Math.PI / 2;
+      c.scale.set(a, b, 1);
+      c.position.set(x, 0.006, z);
+      c.receiveShadow = true;
+      escena.add(c);
+    });
+    [[-10.6, 10.6], [10.6, -10.6], [-10.6, -3.2]].forEach(([x, z]) => {
+      escena.add(cil(0.22, 0.22, 0.02, '#23263a', x, 0.01, z, 16));
+      for (let k = -1; k <= 1; k++) escena.add(caja(0.36, 0.02, 0.03, '#5a6072', x, 0.025, z + k * 0.09, 0.005));
+    });
+    [[10.2, 5.6], [-10.2, -6.8]].forEach(([x, z]) => {
+      escena.add(cil(0.12, 0.12, 0.7, '#8d9099', x, 0.35, z, 10));
+      escena.add(cil(0.24, 0.16, 0.14, '#8d9099', x, 0.75, z, 12));
+      obstaculos.push({ x, z, r: 0.3 });
+    });
     // Guirnaldas de luces en tres bordes.
     [[[-10.4, -10.4], [10.4, -10.4]], [[-10.4, -10.4], [-10.4, 10.4]], [[10.4, -10.4], [10.4, 3.6]]].forEach(([a, b]) => guirnalda(a, b));
   }
@@ -1650,14 +1763,36 @@ const Mundo = (() => {
       const d = 3 + azar() * 5;
       const tope = -12 + azar() * 30;
       const alto = tope + 45;
-      escena.add(edificio(w, alto, d, Math.cos(a) * r, tope - alto / 2, Math.sin(a) * r, ['#161b2e', '#1b2036', '#20263d'][i % 3]));
+      const bx = Math.cos(a) * r, bz = Math.sin(a) * r;
+      escena.add(edificio(w, alto, d, bx, tope - alto / 2, bz, ['#161b2e', '#1b2036', '#20263d'][i % 3]));
+      // Remates en las terrazas vecinas: tanque, antena con luz o equipos.
+      const tipo = i % 4;
+      if (tipo === 0) {
+        for (const s of [-1, 1]) escena.add(cil(0.05, 0.05, 1, '#2a2f44', bx + s * 0.4, tope + 0.5, bz, 6));
+        escena.add(cil(0.6, 0.6, 1, '#4a3a2e', bx, tope + 1.4, bz, 12));
+        escena.add(malla(new T.ConeGeometry(0.66, 0.4, 12), '#3a2c22', bx, tope + 2.1, bz));
+      } else if (tipo === 1) {
+        escena.add(cil(0.04, 0.06, 3, '#3b4352', bx, tope + 1.5, bz, 6));
+        escena.add(esfera(0.1, new T.MeshBasicMaterial({ color: '#ff4d4d' }), bx, tope + 3.05, bz, 8));
+      } else if (tipo === 2) {
+        escena.add(caja(w * 0.4, 0.6, d * 0.3, '#2c3347', bx - w * 0.15, tope + 0.3, bz, 0.03));
+        escena.add(caja(w * 0.25, 0.9, d * 0.25, '#252b3d', bx + w * 0.2, tope + 0.45, bz + d * 0.2, 0.03));
+      }
+      // Carteles de neón en algunas terrazas, mirando a la azotea.
+      const NEON = { 3: ['PIZZA', '#ff6b6b'], 11: ['24 HS', '#5ef2ff'], 19: ['HOTEL', '#ff7de9'], 27: ['BAR', '#ffd34d'], 35: ['CAFÉ', '#7dff9a'], 45: ['CINE', '#ffb36b'] }[i];
+      if (NEON && tope > -4) {
+        const c = cartelito(NEON[0], 4.2, 1.4, { color: NEON[1], fondo: '#0b0d18', brillo: NEON[1] });
+        c.position.set(bx, tope + 1.9, bz);
+        c.lookAt(0, tope + 1.9, 0);
+        c.material.fog = false;
+        escena.add(c);
+        for (const s of [-1, 1]) { const post = cil(0.05, 0.05, 1.2, '#2a2f44', 0, tope + 0.6, 0, 6); post.position.set(bx - Math.sin(a) * 1.6 * s, tope + 0.6, bz + Math.cos(a) * 1.6 * s); escena.add(post); }
+      }
     }
     const luna = new T.Mesh(new T.SphereGeometry(3.2, 24, 16), new T.MeshBasicMaterial({ color: '#fdf6d8', fog: false }));
     luna.position.set(-36, 40, -64);
     escena.add(luna);
-    hora.lunaMesh = luna;
-    hora.sol = new T.Mesh(new T.SphereGeometry(4.2, 24, 16), new T.MeshBasicMaterial({ color: '#fff1b8', fog: false }));
-    escena.add(hora.sol);
+
     const n = 600;
     const estrellas = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
@@ -1667,56 +1802,7 @@ const Mundo = (() => {
     }
     const geo = new T.BufferGeometry();
     geo.setAttribute('position', new T.Float32BufferAttribute(estrellas, 3));
-    hora.estrellas = new T.PointsMaterial({ color: '#dfe6ff', size: 0.45, fog: false, transparent: true });
-    escena.add(new T.Points(geo, hora.estrellas));
-  }
-
-  // Hora de Argentina (con ?hora=13 se puede forzar para probar).
-  function horaAR() {
-    const forzada = PRUEBA.get('hora');
-    if (forzada != null && !isNaN(+forzada)) return +forzada;
-    const p = new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date());
-    const v = (t) => +(p.find((x) => x.type === t) || {}).value || 0;
-    return v('hour') + v('minute') / 60;
-  }
-  // Fiestas: diciembre hasta Reyes (6 de enero). Con ?fiestas=1/0 se fuerza.
-  function esFiestas() {
-    const f = PRUEBA.get('fiestas');
-    if (f != null) return f === '1';
-    const p = new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', month: 'numeric', day: 'numeric' }).formatToParts(new Date());
-    const mes = +p.find((x) => x.type === 'month').value, dia = +p.find((x) => x.type === 'day').value;
-    return mes === 12 || (mes === 1 && dia <= 6);
-  }
-  // dia: 0 noche → 1 día (amanece 6–8, atardece 18–20); dorado: luz de amanecer/atardecer.
-  function faseDia(h) {
-    const dia = h < 6 || h >= 20 ? 0 : h < 8 ? (h - 6) / 2 : h < 18 ? 1 : 1 - (h - 18) / 2;
-    const dorado = Math.max(0, 1 - Math.abs(h - 19)) + Math.max(0, 1 - Math.abs(h - 7));
-    return { dia: suave(Math.min(1, Math.max(0, dia))), dorado: Math.min(1, dorado), h };
-  }
-  const lerpC = (a, b, t) => '#' + new T.Color(a).lerp(new T.Color(b), t).getHexString();
-  function aplicarHora() {
-    if (!escena) return;
-    const { dia, dorado, h } = faseDia(horaAR());
-    hora.fase = dia;
-    hora.amb.intensity = 0.5 + dia * 1.1;
-    hora.amb.color.set(lerpC('#9fb0e8', '#ffffff', dia));
-    hora.hemi.intensity = 0.9 + dia * 1.1;
-    hora.hemi.color.set(lerpC('#8fa2e0', '#cfe6ff', dia));
-    hora.hemi.groundColor.set(lerpC('#2a2238', '#8a7a6a', dia));
-    hora.luna.intensity = 1.6 + dia * 1.6;
-    hora.luna.color.set(lerpC(lerpC('#e4e9ff', '#fff6e6', dia), '#ffb070', dorado * 0.7));
-    for (const m of hora.mats) m.emissiveIntensity = 0.85 - dia * 0.8;
-    hora.estrellas.opacity = 1 - dia;
-    hora.estrellas.visible = dia < 0.95;
-    hora.lunaMesh.visible = dia < 0.6;
-    // El sol cruza el cielo de este (6 h) a oeste (20 h).
-    const a = Math.min(1, Math.max(0, (h - 6) / 14)) * Math.PI;
-    hora.sol.position.set(Math.cos(a) * 70, 6 + Math.sin(a) * 50, -62);
-    hora.sol.material.color.set(lerpC('#fff1b8', '#ff9a4d', dorado));
-    hora.sol.visible = dia > 0.05;
-    const horizonte = lerpC(lerpC('#141c40', '#a9cdee', dia), '#e98a5f', dorado * 0.8);
-    escena.fog.color.set(horizonte);
-    pintarCielo(hora.color, { dia, dorado, horizonte });
+    escena.add(new T.Points(geo, new T.PointsMaterial({ color: '#dfe6ff', size: 0.45, fog: false })));
   }
 
   // Arbolito de fiestas con regalos (se toca como cualquier cosa de la azotea).
@@ -1737,10 +1823,20 @@ const Mundo = (() => {
       luces.push(mat);
       g.add(esfera(0.055, mat, Math.cos(a) * r, y, Math.sin(a) * r, 8));
     }
+    // Guirnalda dorada en espiral y bolas grandes.
+    const espiral = [];
+    for (let i = 0; i <= 80; i++) { const k = i / 80, y = 0.6 + k * 2.0, r = 0.98 * (1 - (y - 0.4) / 2.6) + 0.06; espiral.push(new T.Vector3(Math.cos(k * 18) * r, y, Math.sin(k * 18) * r)); }
+    g.add(malla(new T.TubeGeometry(new T.CatmullRomCurve3(espiral), 160, 0.018, 5), brilla('#e8c252', 0.5)));
+    for (let i = 0; i < 10; i++) {
+      const y = 0.75 + (i / 10) * 1.6, r = 0.95 * (1 - (y - 0.4) / 2.6) + 0.07, a = i * 1.9 + 0.6;
+      const bola = esfera(0.08, new T.MeshStandardMaterial({ color: ['#d63b3b', '#3c7be0', '#e8c252', '#c0c6d4'][i % 4], roughness: 0.2, metalness: 0.6 }), Math.cos(a) * r, y - 0.05, Math.sin(a) * r, 12);
+      g.add(bola);
+    }
     [[0.62, 0.3, '#d94040', '#ffd34d'], [-0.55, 0.45, '#3c7be0', '#ffffff'], [0.1, -0.68, '#f2c230', '#d94040']].forEach(([dx, dz, c, cinta]) => {
       const reg = grupo(dx, 0, dz);
       reg.add(caja(0.42, 0.34, 0.42, c, 0, 0.17, 0));
       reg.add(caja(0.08, 0.36, 0.44, cinta, 0, 0.17, 0, 0.01), caja(0.44, 0.36, 0.08, cinta, 0, 0.17, 0, 0.01));
+      for (const s of [-1, 1]) reg.add(rot(anillo(0.07, 0.022, cinta, 0.06 * s, 0.38, 0), 0, Math.PI / 2, 0.6 * s)); // moño
       reg.rotation.y = dx * 2;
       g.add(reg);
     });
@@ -1776,16 +1872,13 @@ const Mundo = (() => {
     a.needsUpdate = true;
   }
 
-  function pintarCielo(color, f) {
-    hora.color = color;
-    if (!f) return aplicarHora(); // calcula la hora y vuelve a pintar
-    const { dia, dorado, horizonte } = f;
+  function pintarCielo(color) {
     if (cielo) cielo.dispose();
     cielo = lienzoCanvas(4, 256, (g, w, h) => {
       const grad = g.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, lerpC('#04060f', '#2f6fc4', dia));
-      grad.addColorStop(0.55, lerpC(lerpC('#111a3e', '#79b3ea', dia), '#c0607a', dorado * 0.6));
-      grad.addColorStop(1, lerpC(mezclar(mezclar(color, 0.25), 0.55, '#141c40'), horizonte, Math.max(dia, dorado) * 0.85));
+      grad.addColorStop(0, '#04060f');
+      grad.addColorStop(0.55, '#111a3e');
+      grad.addColorStop(1, mezclar(mezclar(color, 0.25), 0.55, '#141c40'));
       g.fillStyle = grad;
       g.fillRect(0, 0, w, h);
     });
@@ -1971,7 +2064,7 @@ const Mundo = (() => {
       escena.remove(P.raiz);
       P.raiz.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     }
-    P = PERSONAJES[m.personaje](m);
+    P = vestir(PERSONAJES[m.personaje](m), m);
     P.raiz.traverse((o) => { if (o.isMesh) o.castShadow = !o.userData.contorno; });
     escena.add(P.raiz);
     pintarCielo(m.color);
@@ -2012,7 +2105,7 @@ const Mundo = (() => {
   function crearNpc(m) {
     const i = EQUIPO.indexOf(m); // cada integrante tiene su lugar fijo en la azotea
     const [x, z] = LUGARES[i];
-    const Q = PERSONAJES[m.personaje](m);
+    const Q = vestir(PERSONAJES[m.personaje](m), m);
     Q.raiz.traverse((o) => { if (o.isMesh) o.castShadow = !o.userData.contorno; });
     const golpe = new T.Mesh(new T.CylinderGeometry(0.6, 0.6, 2, 10), new T.MeshBasicMaterial({ visible: false }));
     golpe.position.y = 1;
@@ -2077,7 +2170,7 @@ const Mundo = (() => {
       let r = remotos.get(o.id);
       if (!r) {
         const m = EQUIPO.find((x) => x.key === o.personaje);
-        const Q = PERSONAJES[m.personaje](m);
+        const Q = vestir(PERSONAJES[m.personaje](m), m);
         Q.raiz.traverse((x) => { if (x.isMesh) x.castShadow = !x.userData.contorno; });
         const p = ultimasPos.get(o.id);
         Q.raiz.visible = !!p;
