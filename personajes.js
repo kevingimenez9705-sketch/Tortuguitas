@@ -350,31 +350,31 @@ const Musica = (() => {
     while (sig < ctx.currentTime + 0.4) {
       const acorde = ACORDES[Math.floor(paso / 8) % ACORDES.length];
       const ocho = paso % 8;
-      if (ocho === 0) acorde.forEach((f) => nota(f, sig, BEAT * 4, { vol: 0.009, ataque: 0.4 }));
-      if (ocho === 0 || ocho === 4) nota(acorde[0] / 2, sig, BEAT * 1.6, { tipo: 'sine', vol: 0.03, ataque: 0.02 });
-      platillo(sig + (ocho % 2 ? BEAT / 6 : 0), ocho % 2 ? 0.006 : 0.004); // un poco de swing
-      if (Math.random() < 0.22) nota(ESCALA[Math.floor(Math.random() * ESCALA.length)], sig, BEAT * 0.9, { tipo: 'sine', vol: 0.008, ataque: 0.01 });
+      if (ocho === 0) acorde.forEach((f) => nota(f, sig, BEAT * 4, { vol: 0.04, ataque: 0.3 }));
+      if (ocho === 0 || ocho === 4) nota(acorde[0], sig, BEAT * 1.6, { tipo: 'triangle', vol: 0.07, ataque: 0.02 }); // bajo (una octava arriba: se oye en parlantes de notebook)
+      platillo(sig + (ocho % 2 ? BEAT / 6 : 0), ocho % 2 ? 0.03 : 0.018); // un poco de swing
+      if (Math.random() < 0.22) nota(ESCALA[Math.floor(Math.random() * ESCALA.length)], sig, BEAT * 0.9, { tipo: 'sine', vol: 0.045, ataque: 0.01 });
       sig += BEAT / 2;
       paso++;
     }
   }
   function arrancar() {
     if (sonando || !activa) return;
-    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) { pendiente = true; return; }
     try {
       ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
       if (!master) {
         const lp = ctx.createBiquadFilter();
         lp.type = 'lowpass';
-        lp.frequency.value = 2200;
+        lp.frequency.value = 3200;
         master = ctx.createGain();
-        master.gain.value = 0.9;
+        master.gain.value = 1;
         master.connect(lp).connect(ctx.destination);
         ruido = ctx.createBuffer(1, ctx.sampleRate * 0.1, ctx.sampleRate);
         const d = ruido.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       }
-      ctx.resume();
+      if (ctx.state !== 'running') { ctx.resume(); pendiente = true; } // por si el navegador la dejó suspendida
       sig = ctx.currentTime + 0.1;
       sonando = true;
       timer = setInterval(programar, 120);
@@ -383,7 +383,18 @@ const Musica = (() => {
   function parar() {
     clearInterval(timer);
     sonando = false;
+    pendiente = false;
   }
+  // Si se entró por link directo (sin tocar nada antes), el navegador no deja
+  // sonar: arranca con el primer toque o tecla.
+  let pendiente = false;
+  function alPrimerGesto() {
+    if (!pendiente) return;
+    pendiente = false;
+    if (sonando && ctx && ctx.state !== 'running') ctx.resume();
+    else arrancar();
+  }
+  ['pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, alPrimerGesto, true));
   return {
     arrancar, parar,
     get activa() { return activa; },
