@@ -874,12 +874,11 @@
       fuera: pct(sum('fuera'), sum('cp')),
       sem: sum('semanas') ? sum('altas') / sum('semanas') : 0,
     };
-    // marca = posición del promedio del equipo (triángulo + línea), marcaTxt = su valor escrito.
-    const barra = (lbl, val, w, color, sub, marca, marcaTxt) => `
+    // Barra simple: nombre, valor y barra (sin marcas ni textos extra).
+    const barra = (lbl, val, w, color) => `
       <div class="sr-met">
         <div class="sr-met-top"><span>${lbl}</span><b>${val}</b></div>
-        <div class="sr-track"><span class="sr-fill" style="width:${Math.max(0, Math.min(100, w))}%;background:${color}"></span>${marca != null ? `<i class="sr-mark" style="left:${Math.max(0, Math.min(100, marca))}%" title="Promedio del equipo: ${marcaTxt}"></i>` : ''}</div>
-        <div class="sr-met-sub"><span>${sub || ''}</span>${marca != null ? `<span class="sr-eq">▼ Equipo ${marcaTxt}</span>` : ''}</div>
+        <div class="sr-track"><span class="sr-fill" style="width:${Math.max(0, Math.min(100, w))}%;background:${color}"></span></div>
       </div>`;
     el.innerHTML = filas.map((f, i) => {
       const c = THEME.base;
@@ -898,7 +897,7 @@
       </div>`;
     }).join('') || '<p class="desc">Sin datos en el período.</p>';
     const desc = document.getElementById('selResumenDesc');
-    if (desc) desc.textContent = 'Equipo activo · ▼ marca el promedio del equipo en cada barra · Rechazo zonal: rechazos sobre (rechazos + altas), desde dic 2026'
+    if (desc) desc.textContent = 'Equipo activo · Rechazo zonal y fuera de plazo desde dic 2026'
       + (hayRech ? '' : ' · sin dato de rechazos ni plazos antes de dic 2026');
   }
 

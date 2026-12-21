@@ -1423,7 +1423,6 @@ html.reveal-pending .container > *{opacity:0;}
 .sr-met-top b{color:var(--text);font-variant-numeric:tabular-nums;}
 .sr-track{position:relative;height:8px;background:#e4e9f2;border-radius:6px;margin-top:4px;}
 .sr-fill{display:block;height:100%;border-radius:6px;min-width:3px;animation:bar-grow 1s cubic-bezier(.2,.8,.2,1) both;}
-.sr-track{margin-top:12px;}
 .sr-mark{position:absolute;top:-4px;bottom:-4px;width:0;border-left:2px dashed var(--text);transform:translateX(-1px);}
 .sr-mark::before{content:"";position:absolute;top:-7px;left:-6px;border:5px solid transparent;border-top:6px solid var(--text);}
 .sr-met-sub{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--text-muted);margin-top:4px;}
