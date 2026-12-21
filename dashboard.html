@@ -105,11 +105,6 @@
     <div class="chart-wrap"><canvas id="chartAltasMes"></canvas></div>
   </div>
 
-  <div class="card" style="margin-bottom:16px;">
-    <h3>Tasa de no presentados día 1 (%)</h3>
-    <div class="chart-wrap small"><canvas id="chartNoPresentados"></canvas></div>
-  </div>
-
   <div class="section-label">Comparación por año</div>
   <p class="desc" style="margin:0 0 10px;">Años completos, sin importar el período elegido arriba · Sabores + Extremas, sin Piccola</p>
   <div class="grid cols-2">
@@ -152,6 +147,16 @@
     <p class="desc">Promedio de días hábiles de apertura a primer día (menos es mejor)</p>
     <ul class="rank-list" id="rankDemora"></ul>
   </div>
+  <div class="card year-card" style="margin-bottom:16px;">
+    <h3>Resumen por selector</h3>
+    <p class="desc" id="selResumenDesc">Volumen en contexto, calidad y plazos de cada selector</p>
+    <div class="year-table-wrap"><table class="year-table" id="selResumen"></table></div>
+  </div>
+  <div class="card year-card" style="margin-bottom:16px;">
+    <h3>Fuera de plazo por puesto</h3>
+    <p class="desc">Altas que superaron el plazo de días hábiles de apertura a primer día: crew 3, encargado 5, gerente 7</p>
+    <div class="year-table-wrap"><table class="year-table" id="plazoPuesto"></table></div>
+  </div>
 
   <div class="section-label">Cumplimiento de selección</div>
   <p class="desc" id="cumplDesc" style="margin:0 0 10px;">Enviados vs. vacantes totales</p>
@@ -178,7 +183,7 @@
 <script src="resumen.js?v=20261201b"></script>
 <script src="zonas.js?v=20261122"></script>
 <script src="supabase.js?v=20261019"></script>
-<script src="vivo.js?v=20261221"></script>
-<script src="app.js?v=20261221"></script>
+<script src="vivo.js?v=20261221b"></script>
+<script src="app.js?v=20261221b"></script>
 </body>
 </html>

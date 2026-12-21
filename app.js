@@ -477,7 +477,6 @@
     renderKpis(altasF, months);
     renderAltasMes(months, altasF);
     renderPesoMeses(months, altasF);
-    renderNoPresentados(months, altasF);
     renderTops(altasF);
     renderPiccola(months);
     const { rankVolumen, rankDemora } = renderPorSelector(months, altasF, allAltasF);
@@ -621,11 +620,25 @@
     // Sin dato de demora en el período (meses del Excel anual): S/D, no 0.
     const fmtDem = (x) => (conDemora.length ? fmtDias(x) : 'S/D');
 
+    // Mismo período del año anterior (solo si esos meses tienen datos).
+    const prevMonths = months.map(m => `${Number(m.slice(0, 4)) - 1}${m.slice(4)}`);
+    const prevOk = prevMonths.length && prevMonths.every(m => ALL_MONTHS.includes(m));
+    const prevRows = prevOk ? ALTAS.filter(r => prevMonths.includes(r.mes)) : [];
+    const prevLbl = prevMonths.length === 1 ? monthLabel(prevMonths[0])
+      : `${monthLabel(prevMonths[0])}–${monthLabel(prevMonths[prevMonths.length - 1])}`;
+    const vsAnt = (act, ant) => {
+      if (!prevOk || !ant) return '';
+      const v = (act - ant) / ant * 100;
+      return `${v >= 0 ? '▲ +' : '▼ '}${v.toFixed(1).replace('.', ',')}% vs ${prevLbl} (${fmtInt(ant)})`;
+    };
+    const prevSab = prevRows.filter(r => r.marca === 'Sabores').length;
+    const prevExt = prevRows.filter(r => r.marca === 'Extremas').length;
+
     const kpis = [
-      { key: 'altas', label: 'ALTAS TOTALES', num: total, fmt: fmtInt, sub: subAltas, cls: 'c-blue', trend: trendAltas },
+      { key: 'altas', label: 'ALTAS TOTALES', num: total, fmt: fmtInt, sub: vsAnt(total, prevRows.length) || subAltas, cls: 'c-blue', trend: trendAltas },
       { key: 'demora', label: 'DEMORA PROMEDIO', num: demoraProm(conDemora), fmt: fmtDem, sub: conDemora.length ? `Días hábiles de apertura a primer día · ${fmtInt(conDemora.length)} altas` : 'Sin dato de demora en el período (desde dic 2026)', cls: 'c-green', trend: trendDemora },
-      { key: 'sabores', label: 'SABORES EXPRESS', num: sabores, fmt: fmtInt, sub: `${fmtPct(pct(sabores, total))} del total`, cls: 'c-blue', trend: trendSabores },
-      { key: 'extremas', label: 'HAMBURGUESAS EXTREMAS', num: extremas, fmt: fmtInt, sub: `${fmtPct(pct(extremas, total))} del total`, cls: 'c-blue', trend: trendExtremas },
+      { key: 'sabores', label: 'SABORES EXPRESS', num: sabores, fmt: fmtInt, sub: [`${fmtPct(pct(sabores, total))} del total`, vsAnt(sabores, prevSab)].filter(Boolean).join(' · '), cls: 'c-blue', trend: trendSabores },
+      { key: 'extremas', label: 'HAMBURGUESAS EXTREMAS', num: extremas, fmt: fmtInt, sub: [`${fmtPct(pct(extremas, total))} del total`, vsAnt(extremas, prevExt)].filter(Boolean).join(' · '), cls: 'c-blue', trend: trendExtremas },
       { key: 'cumplimiento', label: 'CUMPLIMIENTO PROMEDIO', num: cumplProm, fmt: fmtPct, sub: subCumpl, cls: 'c-purple', trend: trendCumpl },
     ];
 
@@ -686,25 +699,6 @@
     const tot = data.reduce((a, n) => a + n, 0);
     Charts.line('chartAltasMes', months.map(monthLabel), data, { color: col('blue'),
       afterLabel: (i) => tot ? ` Es el ${pctEntero(data[i], tot)} de las altas del período` : '' });
-  }
-
-  function renderNoPresentados(months, altasF) {
-    const data = months.map(m => {
-      const rows = altasF.filter(r => r.mes === m && r.presente !== null);
-      // Mes sin dato de presentismo (2024): null deja el hueco en la línea en vez de un 0% falso.
-      if (!rows.length) return null;
-      return round1(100 - pct(rows.filter(r => r.presente).length, rows.length) * 100);
-    });
-    // col('blue') en vez de col('grey'): en el dashboard de un integrante
-    // esto resuelve al color de esa persona (THEME.base) — igual que el
-    // resto de sus gráficos —, y en el panel general cae en el azul de
-    // marca en vez del gris casi invisible que tenía antes.
-    // Promedio marcado = no presentados sobre el total del período (el
-    // complemento exacto del KPI "Presentismo día 1"), no el promedio simple
-    // de los % mensuales, que da otro número.
-    const conDato = altasF.filter(r => r.presente !== null);
-    const avg = round1(100 - pct(conDato.filter(r => r.presente).length, conDato.length) * 100);
-    Charts.line('chartNoPresentados', months.map(monthLabel), data, { color: col('blue'), suffix: '%', avg, insights: conDato.length > 0 });
   }
 
   function topN(rows, keyFn, n = 5) {
@@ -853,7 +847,73 @@
         <span class="val" style="${rankColorCss(i)}">${fmtDias(d)}</span>
       </li>`).join('') || '<li class="desc">Sin dato de demora en el período (desde dic 2026).</li>';
 
+    renderResumenSelector(months, allAltasF, rankNames, isMe);
+    renderPlazoPuesto(altasF);
+
     return { rankVolumen: rankOrder, rankDemora: order2 };
+  }
+
+  // Plazo de demora por puesto (días hábiles de apertura a primer día).
+  function limitePlazo(puesto) {
+    const p = (puesto || '').toUpperCase();
+    return p.startsWith('GERENTE') ? 7 : p.startsWith('ENCARGADO') ? 5 : 3;
+  }
+  function grupoPuesto(puesto) {
+    const p = (puesto || '').toUpperCase();
+    return p.startsWith('GERENTE') ? 'Gerente' : p.startsWith('ENCARGADO') ? 'Encargado' : 'Crew';
+  }
+  const conPlazo = (rows) => rows.filter(r => r.demora != null && r.puesto);
+  const fueraPlazo = (rows) => rows.filter(r => r.demora > limitePlazo(r.puesto));
+  const pctTxt = (n, d) => d ? fmtPct(pct(n, d)) : '—';
+
+  // Volumen en contexto (altas por semana y vacantes asignadas), vacantes sin
+  // cubrir, rechazo del zonal y fuera de plazo, por selector (todo el equipo).
+  function renderResumenSelector(months, allAltasF, rankNames, isMe) {
+    const el = document.getElementById('selResumen');
+    if (!el) return;
+    const cumF = DATA.cumplimiento.filter(r => months.includes(r.mes));
+    const rech = (DATA.rechazos || []).filter(r => months.includes(r.mes));
+    const hayRech = rech.length > 0;
+    const nombres = [...new Set([...rankNames, ...cumF.map(r => r.selector)])].filter(Boolean);
+    const filas = nombres.map(s => {
+      const altas = allAltasF.filter(r => r.selector === s);
+      const cum = cumF.filter(r => r.selector === s);
+      const vac = cum.reduce((a, r) => a + (r.total || 0), 0);
+      const env = cum.reduce((a, r) => a + (r.enviados || 0), 0);
+      const semanas = new Set(cum.map(r => `${r.mes}|${r.semana}`)).size;
+      const rz = rech.filter(r => r.selector === s).reduce((a, r) => a + (r.n || 0), 0);
+      const cp = conPlazo(altas);
+      return { s, altas: altas.length, vac, faltan: Math.max(0, vac - env), semanas, rz, cp: cp.length, fuera: fueraPlazo(cp).length };
+    }).filter(f => f.altas || f.vac).sort((a, b) => b.altas - a.altas);
+    const num = (x) => fmtInt(x);
+    el.innerHTML = `<thead><tr><th>Selector</th><th>Vacantes</th><th>Altas</th><th>Altas / semana</th><th>Sin cubrir</th><th>Rechazo zonal</th><th>Fuera de plazo</th></tr></thead><tbody>`
+      + filas.map(f => `<tr${isMe(f.s) ? ' class="me"' : ''}>
+        <td class="anio">${nombreSel(f.s)}</td>
+        <td>${f.vac ? num(f.vac) : '—'}</td>
+        <td class="total">${num(f.altas)}</td>
+        <td class="var">${f.semanas ? (f.altas / f.semanas).toFixed(1).replace('.', ',') : '—'}<small>${f.semanas ? `${f.semanas} sem.` : ''}</small></td>
+        <td>${f.vac ? num(f.faltan) : '—'}</td>
+        <td class="var">${hayRech ? pctTxt(f.rz, f.rz + f.altas) : '—'}<small>${hayRech ? `${num(f.rz)} rechazos` : ''}</small></td>
+        <td class="var">${pctTxt(f.fuera, f.cp)}<small>${f.cp ? `${num(f.fuera)} de ${num(f.cp)}` : ''}</small></td>
+      </tr>`).join('') + '</tbody>';
+    const desc = document.getElementById('selResumenDesc');
+    if (desc) desc.textContent = 'Altas / semana: altas sobre las semanas con vacantes asignadas · Rechazo zonal: rechazos sobre (rechazos + altas)'
+      + (hayRech ? '' : ' · sin dato de rechazos ni plazos antes de dic 2026');
+  }
+
+  function renderPlazoPuesto(altasF) {
+    const el = document.getElementById('plazoPuesto');
+    if (!el) return;
+    const cp = conPlazo(altasF);
+    if (!cp.length) { el.innerHTML = '<tbody><tr><td>Sin dato de plazo en el período (desde dic 2026).</td></tr></tbody>'; return; }
+    const grupos = ['Crew', 'Encargado', 'Gerente'].map(g => {
+      const rows = cp.filter(r => grupoPuesto(r.puesto) === g);
+      return { g, lim: limitePlazo(g), n: rows.length, fuera: fueraPlazo(rows).length, prom: demoraProm(rows) };
+    }).filter(x => x.n);
+    const tot = { n: cp.length, fuera: fueraPlazo(cp).length };
+    el.innerHTML = `<thead><tr><th>Puesto</th><th>Plazo</th><th>Altas</th><th>Demora prom.</th><th>Fuera de plazo</th><th>%</th></tr></thead><tbody>`
+      + grupos.map(x => `<tr><td class="anio">${x.g}</td><td>${x.lim} d</td><td>${fmtInt(x.n)}</td><td>${fmtDias(x.prom)}</td><td>${fmtInt(x.fuera)}</td><td class="total">${pctTxt(x.fuera, x.n)}</td></tr>`).join('')
+      + `<tr><td class="anio">Total</td><td></td><td>${fmtInt(tot.n)}</td><td>${fmtDias(demoraProm(cp))}</td><td>${fmtInt(tot.fuera)}</td><td class="total">${pctTxt(tot.fuera, tot.n)}</td></tr></tbody>`;
   }
 
   function renderCumplimiento(months) {
