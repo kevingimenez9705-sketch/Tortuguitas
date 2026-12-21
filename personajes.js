@@ -127,6 +127,8 @@ const TIROS = {
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Parámetros de prueba (?hora=13, ?fiestas=0/1): se leen al cargar porque después la URL cambia.
+const PRUEBA = new URLSearchParams(location.search);
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const tactil = window.matchMedia('(pointer: coarse)').matches;
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -636,6 +638,7 @@ $('#pjPeriodo').addEventListener('change', (e) => {
 // cuando llegan, se recalcula lo que está en pantalla.
 window.DatosVivos?.listo.then((est) => {
   if (!est.cumpl && !est.altas) return;
+  if (Mundo.ok) Mundo.refrescarInsignias();
   if (actual && !mundoEl.hidden) {
     datos = calcular(actual, periodo);
     pintarEtiquetas();
@@ -1029,6 +1032,21 @@ function logrosHtml(m, chico) {
     <p class="pj-nota">Comparado con el equipo activo, con los datos del portal.</p>`;
 }
 
+// Insignias sobre la cabeza de cada personaje en la azotea: sus logros y una
+// corona 👑 para quien más tiene (si hay uno solo arriba).
+function insignias(m) {
+  const l = logros(m);
+  if (!l || !l.length) return '';
+  const cuenta = EQUIPO.map((x) => (logros(x) || []).length);
+  const max = Math.max(...cuenta);
+  const corona = l.length === max && cuenta.filter((n) => n === max).length === 1 ? '👑' : '';
+  return corona + l.map((x) => x.icono).join('');
+}
+function liderLogros() {
+  const v = EQUIPO.map((m) => [m, (logros(m) || []).length]).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
+  return v.length && (v.length === 1 || v[0][1] > v[1][1]) ? v[0] : null;
+}
+
 // Tooltip de las columnas (mouse y toque).
 const tooltip = $('#pjTooltip');
 function mostrarTooltip(el) {
@@ -1319,6 +1337,9 @@ const Mundo = (() => {
   const VEL = 4.4;
   const BORDE = 10.2;
   let renderer, escena, camara, foco, cielo, lienzo;
+  // Día/noche (hora de Argentina) y fiestas.
+  const hora = { amb: null, hemi: null, luna: null, lunaMesh: null, sol: null, estrellas: null, mats: [], color: '#141c40', fase: -1 };
+  let nieve = null;
   let P = null;
   let raf = 0;
   let ultimo = 0;
@@ -1406,9 +1427,11 @@ const Mundo = (() => {
     escena.fog = new T.Fog('#141c40', 32, 95);
     camara = new T.PerspectiveCamera(42, 1, 0.1, 220);
 
-    escena.add(new T.AmbientLight('#9fb0e8', 0.5));
-    escena.add(new T.HemisphereLight('#8fa2e0', '#2a2238', 0.9));
+    hora.amb = new T.AmbientLight('#9fb0e8', 0.5);
+    hora.hemi = new T.HemisphereLight('#8fa2e0', '#2a2238', 0.9);
+    escena.add(hora.amb, hora.hemi);
     const luna = new T.DirectionalLight('#e4e9ff', 1.6);
+    hora.luna = luna;
     luna.position.set(-8, 20, 12);
     luna.castShadow = true;
     luna.shadow.mapSize.set(2048, 2048);
@@ -1433,6 +1456,9 @@ const Mundo = (() => {
       registrarProp(d.id, obj, { x, z, alto: d.alto, r: d.r, anim: d.anim, emoji: d.emoji, refs: { agujas: obj.userData.agujas, copa: obj.userData.copa } });
     });
     cafeteria();
+    if (esFiestas()) { arbolito(); nevar(); }
+    aplicarHora();
+    setInterval(aplicarHora, 60000);
     globo.el = document.createElement('div');
     globo.el.className = 'pj-globo';
     globo.el.hidden = true;
@@ -1481,6 +1507,7 @@ const Mundo = (() => {
     tex.repeat.set(Math.max(1, Math.round(w / 2.5)), Math.max(1, Math.round(h / 5)));
     tex.needsUpdate = true;
     const mat = new T.MeshStandardMaterial({ color, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.85, roughness: 0.9 });
+    hora.mats.push(mat); // de día las ventanas se apagan
     const b = new T.Mesh(new T.BoxGeometry(w, h, d), mat);
     b.position.set(x, y, z);
     return b;
@@ -1628,6 +1655,9 @@ const Mundo = (() => {
     const luna = new T.Mesh(new T.SphereGeometry(3.2, 24, 16), new T.MeshBasicMaterial({ color: '#fdf6d8', fog: false }));
     luna.position.set(-36, 40, -64);
     escena.add(luna);
+    hora.lunaMesh = luna;
+    hora.sol = new T.Mesh(new T.SphereGeometry(4.2, 24, 16), new T.MeshBasicMaterial({ color: '#fff1b8', fog: false }));
+    escena.add(hora.sol);
     const n = 600;
     const estrellas = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
@@ -1637,16 +1667,125 @@ const Mundo = (() => {
     }
     const geo = new T.BufferGeometry();
     geo.setAttribute('position', new T.Float32BufferAttribute(estrellas, 3));
-    escena.add(new T.Points(geo, new T.PointsMaterial({ color: '#dfe6ff', size: 0.45, fog: false })));
+    hora.estrellas = new T.PointsMaterial({ color: '#dfe6ff', size: 0.45, fog: false, transparent: true });
+    escena.add(new T.Points(geo, hora.estrellas));
   }
 
-  function pintarCielo(color) {
+  // Hora de Argentina (con ?hora=13 se puede forzar para probar).
+  function horaAR() {
+    const forzada = PRUEBA.get('hora');
+    if (forzada != null && !isNaN(+forzada)) return +forzada;
+    const p = new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date());
+    const v = (t) => +(p.find((x) => x.type === t) || {}).value || 0;
+    return v('hour') + v('minute') / 60;
+  }
+  // Fiestas: diciembre hasta Reyes (6 de enero). Con ?fiestas=1/0 se fuerza.
+  function esFiestas() {
+    const f = PRUEBA.get('fiestas');
+    if (f != null) return f === '1';
+    const p = new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', month: 'numeric', day: 'numeric' }).formatToParts(new Date());
+    const mes = +p.find((x) => x.type === 'month').value, dia = +p.find((x) => x.type === 'day').value;
+    return mes === 12 || (mes === 1 && dia <= 6);
+  }
+  // dia: 0 noche → 1 día (amanece 6–8, atardece 18–20); dorado: luz de amanecer/atardecer.
+  function faseDia(h) {
+    const dia = h < 6 || h >= 20 ? 0 : h < 8 ? (h - 6) / 2 : h < 18 ? 1 : 1 - (h - 18) / 2;
+    const dorado = Math.max(0, 1 - Math.abs(h - 19)) + Math.max(0, 1 - Math.abs(h - 7));
+    return { dia: suave(Math.min(1, Math.max(0, dia))), dorado: Math.min(1, dorado), h };
+  }
+  const lerpC = (a, b, t) => '#' + new T.Color(a).lerp(new T.Color(b), t).getHexString();
+  function aplicarHora() {
+    if (!escena) return;
+    const { dia, dorado, h } = faseDia(horaAR());
+    hora.fase = dia;
+    hora.amb.intensity = 0.5 + dia * 1.1;
+    hora.amb.color.set(lerpC('#9fb0e8', '#ffffff', dia));
+    hora.hemi.intensity = 0.9 + dia * 1.1;
+    hora.hemi.color.set(lerpC('#8fa2e0', '#cfe6ff', dia));
+    hora.hemi.groundColor.set(lerpC('#2a2238', '#8a7a6a', dia));
+    hora.luna.intensity = 1.6 + dia * 1.6;
+    hora.luna.color.set(lerpC(lerpC('#e4e9ff', '#fff6e6', dia), '#ffb070', dorado * 0.7));
+    for (const m of hora.mats) m.emissiveIntensity = 0.85 - dia * 0.8;
+    hora.estrellas.opacity = 1 - dia;
+    hora.estrellas.visible = dia < 0.95;
+    hora.lunaMesh.visible = dia < 0.6;
+    // El sol cruza el cielo de este (6 h) a oeste (20 h).
+    const a = Math.min(1, Math.max(0, (h - 6) / 14)) * Math.PI;
+    hora.sol.position.set(Math.cos(a) * 70, 6 + Math.sin(a) * 50, -62);
+    hora.sol.material.color.set(lerpC('#fff1b8', '#ff9a4d', dorado));
+    hora.sol.visible = dia > 0.05;
+    const horizonte = lerpC(lerpC('#141c40', '#a9cdee', dia), '#e98a5f', dorado * 0.8);
+    escena.fog.color.set(horizonte);
+    pintarCielo(hora.color, { dia, dorado, horizonte });
+  }
+
+  // Arbolito de fiestas con regalos (se toca como cualquier cosa de la azotea).
+  function arbolito() {
+    const x = 6.2, z = 4.6;
+    const g = grupo(x, 0, z);
+    g.add(cil(0.14, 0.18, 0.5, '#6b4423', 0, 0.25, 0, 10));
+    [[1.0, 1.1, 0.95], [0.8, 0.95, 1.65], [0.56, 0.8, 2.3]].forEach(([r, alto, y]) => g.add(malla(new T.ConeGeometry(r, alto, 18), '#1f7a45', 0, y, 0)));
+    const estrella = malla(new T.OctahedronGeometry(0.17), brilla('#ffd34d', 2.2), 0, 2.85, 0);
+    g.add(estrella);
+    const colores = ['#ff4d4d', '#ffd34d', '#4dc3ff', '#ff7de9', '#7dff9a'];
+    const luces = [];
+    for (let i = 0; i < 22; i++) {
+      const y = 0.65 + (i / 22) * 1.9;
+      const r = 0.95 * (1 - (y - 0.4) / 2.6) + 0.03;
+      const a = i * 2.4;
+      const mat = brilla(colores[i % colores.length], 1.6);
+      luces.push(mat);
+      g.add(esfera(0.055, mat, Math.cos(a) * r, y, Math.sin(a) * r, 8));
+    }
+    [[0.62, 0.3, '#d94040', '#ffd34d'], [-0.55, 0.45, '#3c7be0', '#ffffff'], [0.1, -0.68, '#f2c230', '#d94040']].forEach(([dx, dz, c, cinta]) => {
+      const reg = grupo(dx, 0, dz);
+      reg.add(caja(0.42, 0.34, 0.42, c, 0, 0.17, 0));
+      reg.add(caja(0.08, 0.36, 0.44, cinta, 0, 0.17, 0, 0.01), caja(0.44, 0.36, 0.08, cinta, 0, 0.17, 0, 0.01));
+      reg.rotation.y = dx * 2;
+      g.add(reg);
+    });
+    escena.add(g);
+    const brillo = new T.PointLight('#ffcf8a', 3, 5, 2);
+    brillo.position.set(x, 1.6, z);
+    escena.add(brillo);
+    registrarProp('arbol', g, { x, z, alto: 3.4, r: 1.0, h: 3, anim: 'tiembla', emoji: '🎄' });
+    animados.push(Object.assign(new T.Object3D(), { userData: { anim: (t) => {
+      luces.forEach((m, i) => { m.emissiveIntensity = reduce ? 1.6 : 0.6 + 1.4 * (Math.sin(t * 3 + i * 1.3) > 0 ? 1 : 0); });
+      estrella.rotation.y = t * 0.8;
+    } } }));
+  }
+  // Nieve suave alrededor de la azotea.
+  function nevar() {
+    const n = 500;
+    const pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) pos.set([(Math.random() - 0.5) * 60, Math.random() * 28, (Math.random() - 0.5) * 60], i * 3);
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    nieve = new T.Points(geo, new T.PointsMaterial({ color: '#ffffff', size: 0.13, transparent: true, opacity: 0.85, depthWrite: false }));
+    escena.add(nieve);
+  }
+  function animarNieve(dt, t) {
+    if (!nieve || reduce) return;
+    const a = nieve.geometry.attributes.position;
+    for (let i = 0; i < a.count; i++) {
+      let y = a.getY(i) - dt * (0.9 + (i % 5) * 0.15);
+      if (y < -2) y = 28;
+      a.setY(i, y);
+      a.setX(i, a.getX(i) + Math.sin(t + i) * dt * 0.25);
+    }
+    a.needsUpdate = true;
+  }
+
+  function pintarCielo(color, f) {
+    hora.color = color;
+    if (!f) return aplicarHora(); // calcula la hora y vuelve a pintar
+    const { dia, dorado, horizonte } = f;
     if (cielo) cielo.dispose();
     cielo = lienzoCanvas(4, 256, (g, w, h) => {
       const grad = g.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, '#04060f');
-      grad.addColorStop(0.55, '#111a3e');
-      grad.addColorStop(1, mezclar(mezclar(color, 0.25), 0.55, '#141c40'));
+      grad.addColorStop(0, lerpC('#04060f', '#2f6fc4', dia));
+      grad.addColorStop(0.55, lerpC(lerpC('#111a3e', '#79b3ea', dia), '#c0607a', dorado * 0.6));
+      grad.addColorStop(1, lerpC(mezclar(mezclar(color, 0.25), 0.55, '#141c40'), horizonte, Math.max(dia, dorado) * 0.85));
       g.fillStyle = grad;
       g.fillRect(0, 0, w, h);
     });
@@ -1886,7 +2025,7 @@ const Mundo = (() => {
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'pj-npc';
-    el.innerHTML = `<span><i style="background:${paraOscuro(m.color)}"></i>${esc(m.label.split(' ')[0])}</span><small>Tocá para jugar</small>`;
+    el.innerHTML = `<span><i style="background:${paraOscuro(m.color)}"></i>${esc(m.label.split(' ')[0])}<em class="pj-npc-ins" title="Logros del mes">${insignias(m)}</em></span><small>Tocá para jugar</small>`;
     el.setAttribute('aria-label', `Jugar con ${m.label}`);
     el.addEventListener('click', () => cambiarA(m));
     capaEtiquetas.appendChild(el);
@@ -2988,6 +3127,7 @@ const Mundo = (() => {
       marcador.scale.multiplyScalar(1 + dt * 0.8);
     }
     foco.position.set(pos.x, 2.6, pos.z + 1.2);
+    animarNieve(dt, t);
 
     ajustarVista(dt);
     colocarCamara(1 - Math.exp(-dt * 5));
@@ -3020,6 +3160,7 @@ const Mundo = (() => {
     set alRecibir(fn) { alRecibir = fn; },
     set alPegar(fn) { alPegar = fn; },
     set textoProp(fn) { textoProp = fn; },
+    refrescarInsignias() { for (const n of esperando) { const e = n.el.querySelector('.pj-npc-ins'); if (e) e.textContent = insignias(n.m); } },
     set alTeclaTerminal(fn) { alTeclaTerminal = fn; },
     set alCementerio(fn) { alCementerio = fn; },
     get enCementerio() { return juego.on; },
@@ -3200,11 +3341,12 @@ Mundo.textoProp = (clave) => {
     diana: [`🎯 Cumplimiento: ${fmtPct(d.cumplimiento)}`, '🎯 ¡Justo en el centro!'],
     carrito: [`🍽️ Sabores Express: ${fmtInt(d.Sabores.n)} altas`, '🍽️ Hoy hay menú del día'],
     hamburguesa: [`🍔 Hamburguesas Extremas: ${fmtInt(d.Extremas.n)} altas`, '🍔 Doble cheddar, por favor'],
-    podio: [lider ? `🏆 Más cumplimiento: ${(NOMBRE_SELECTOR[lider.sel] || lider.sel).split(' ')[0]} · ${fmtPct(lider.v)}` : '🏆 Todavía sin ranking', '🏆 El que llega primero, elige la pizza'],
+    podio: [(() => { const l = liderLogros(); return l ? `👑 Más logros del mes: ${l[0].label.split(' ')[0]} · ${l[1]}` : '🏅 Todavía nadie se lleva la corona'; })(), lider ? `🏆 Más cumplimiento: ${(NOMBRE_SELECTOR[lider.sel] || lider.sel).split(' ')[0]} · ${fmtPct(lider.v)}` : '🏆 Todavía sin ranking', '🏆 El que llega primero, elige la pizza'],
     tanque: ['💧 Lleno, como la agenda de entrevistas', '💧 Glu glu glu…'],
     aire: ['❄️ ¡Aire a full!', '❄️ Brrr… ¿quién lo puso en 16?'],
     antena: [`📡 ${jugadores.length + 1} en la sala ahora`, '📡 Señal de la oficina: 5 rayitas'],
     puerta: ['🚪 Esta escalera baja al cementerio… 👻 (botón 🪦 de abajo)', '🚪 Dicen que abajo hay fantasmas que repiten "Hoy tenemos ONB"…'],
+    arbol: ['🎄 ¡Felices fiestas, equipo!', `🎁 Regalo de fin de año: ${fmtInt(d.altas)} altas en ${rango(d.meses)}`, '✨ Que el año que viene vengan todas en plazo'],
     cafe: ['☕ Café recién hecho. ¿Quién se suma?', '☕ El tercero del día, como siempre'],
   }[clave];
   return textos ? alAzar(textos) : '✨';
