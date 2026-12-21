@@ -1135,3 +1135,6 @@ body.pj.pj--jugando{overflow:hidden;}
 .pj-cem-rank li{display:list-item;padding:2px 0;}
 .pj-cem-rank li span{display:inline-block;min-width:150px;}
 .pj-cem-rank li.pj--yo{font-weight:800;}
+/* Insignias de logros sobre cada personaje de la azotea */
+.pj-npc-ins{font-style:normal;margin-left:5px;letter-spacing:1px;}
+.pj-npc-ins:empty{display:none;}
