@@ -874,11 +874,12 @@
       fuera: pct(sum('fuera'), sum('cp')),
       sem: sum('semanas') ? sum('altas') / sum('semanas') : 0,
     };
-    const barra = (lbl, val, w, color, sub, marca) => `
+    // marca = posición del promedio del equipo (triángulo + línea), marcaTxt = su valor escrito.
+    const barra = (lbl, val, w, color, sub, marca, marcaTxt) => `
       <div class="sr-met">
         <div class="sr-met-top"><span>${lbl}</span><b>${val}</b></div>
-        <div class="sr-track"><span class="sr-fill" style="width:${Math.max(0, Math.min(100, w))}%;background:${color}"></span>${marca != null ? `<i class="sr-mark" style="left:${Math.min(100, marca)}%" title="Promedio del equipo"></i>` : ''}</div>
-        ${sub ? `<div class="sr-met-sub">${sub}</div>` : ''}
+        <div class="sr-track"><span class="sr-fill" style="width:${Math.max(0, Math.min(100, w))}%;background:${color}"></span>${marca != null ? `<i class="sr-mark" style="left:${Math.max(0, Math.min(100, marca))}%" title="Promedio del equipo: ${marcaTxt}"></i>` : ''}</div>
+        <div class="sr-met-sub"><span>${sub || ''}</span>${marca != null ? `<span class="sr-eq">▼ Equipo ${marcaTxt}</span>` : ''}</div>
       </div>`;
     el.innerHTML = filas.map((f, i) => {
       const c = THEME.base;
@@ -890,14 +891,14 @@
         <div class="sr-head"><span class="sr-dot"></span><span class="sr-name">${nombreSel(f.s)}</span></div>
         <div class="sr-big">${num(f.altas)}<small>altas</small></div>
         <div class="sr-ctx">${f.vac ? `${num(f.vac)} vacantes · ${num(f.faltan)} sin cubrir` : 'Sin vacantes en el período'}</div>
-        ${barra('Altas por semana', f.semanas ? dec(sem) : '—', sem / maxSem * 100, THEME.base, f.semanas ? `${f.semanas} semanas con vacantes` : '', eq.sem / maxSem * 100)}
-        ${barra('Cubiertas', f.vac ? fmtPct(cub) : '—', cub * 100, THEME.light, '', eq.cub * 100)}
-        ${barra('Rechazo zonal', hayRech && f.altasRech + f.rz ? fmtPct(rech) : '—', rech * 100, THEME.light, hayRech ? `${num(f.rz)} rechazos` : '', hayRech ? eq.rech * 100 : null)}
-        ${barra('Fuera de plazo', f.cp ? fmtPct(fuera) : '—', fuera * 100, THEME.base, f.cp ? `${num(f.fuera)} de ${num(f.cp)} altas` : '', f.cp ? eq.fuera * 100 : null)}
+        ${barra('Altas por semana', f.semanas ? dec(sem) : '—', sem / maxSem * 100, THEME.base, f.semanas ? `${f.semanas} semanas con vacantes` : '', eq.sem / maxSem * 100, dec(eq.sem))}
+        ${barra('Cubiertas', f.vac ? fmtPct(cub) : '—', cub * 100, THEME.light, '', eq.cub * 100, fmtPct(eq.cub))}
+        ${barra('Rechazo zonal', hayRech && f.altasRech + f.rz ? fmtPct(rech) : '—', rech * 100, THEME.light, hayRech ? `${num(f.rz)} rechazos` : '', hayRech ? eq.rech * 100 : null, fmtPct(eq.rech))}
+        ${barra('Fuera de plazo', f.cp ? fmtPct(fuera) : '—', fuera * 100, THEME.base, f.cp ? `${num(f.fuera)} de ${num(f.cp)} altas` : '', f.cp ? eq.fuera * 100 : null, fmtPct(eq.fuera))}
       </div>`;
     }).join('') || '<p class="desc">Sin datos en el período.</p>';
     const desc = document.getElementById('selResumenDesc');
-    if (desc) desc.textContent = 'Equipo activo · la marca en cada barra es el promedio del equipo · Rechazo zonal: rechazos sobre (rechazos + altas), desde dic 2026'
+    if (desc) desc.textContent = 'Equipo activo · ▼ marca el promedio del equipo en cada barra · Rechazo zonal: rechazos sobre (rechazos + altas), desde dic 2026'
       + (hayRech ? '' : ' · sin dato de rechazos ni plazos antes de dic 2026');
   }
 
