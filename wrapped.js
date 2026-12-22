@@ -2,7 +2,7 @@
 // Se abre desde la chapa "Tu Wrapped" de "Elegí tu personaje" (personajes.js).
 //
 // Solo LEE los datos del dashboard (window.ALTAS_DATA, con los meses en vivo de El Dojo que suma
-// vivo.js, y COMPETENCIAS_DATA): se calcula al abrir. Período fijo: enero a diciembre de YEAR.
+// vivo.js, y COMPETENCIAS_PROMEDIO): se calcula al abrir. Período fijo: enero a diciembre de YEAR.
 // Las escenas de altas, meses, marca y demora comparten un canvas donde cada punto es un alta.
 // No hay escena por día de la semana a propósito: en varios meses la fecha de las altas viene
 // cargada como día 1 del mes, así que daría un dato falso.
@@ -159,9 +159,9 @@ window.Wrapped = (() => {
     if (window.ZONAS) mias.forEach((r) => { if (r.local) { const z = window.ZONAS.zonaFor(r.local); zonas[z] = (zonas[z] || 0) + 1; } });
     const pos = (lista) => (uno ? lista.findIndex(([n]) => set.has(n)) : -1);
 
-    // Se usa la evaluación real; si todavía no está cargada, la autoevaluación.
+    // Promedio de sus evaluaciones (competencias.js).
     const cats = window.COMPETENCIAS_CATEGORIAS || [];
-    const eva = (ctx.comp && (ctx.comp.real || ctx.comp.autoevaluacion)) || [];
+    const eva = ctx.comp || [];
     const comp = eva.map((v, i) => [cats[i] ? cats[i].label : '', v]).filter(([l, v]) => l && v != null).sort((a, b) => b[1] - a[1])[0] || null;
 
     return {
@@ -500,7 +500,7 @@ function pizza(){
   const filas=grupo?d.rank.map(([n,v],k)=>`<li class="e" style="--d:${k}"><span>${k+1}</span>${ficha(n)}<span>${esc(n)}</span><span>${pc(v)}</span></li>`)
    :Array.from({length:d.n},(_,k)=>k===d.pos?`<li class="yo" style="--d:${k}"><span>${k+1}</span><div class="cara"><img src="${cara1}" alt=""></div><span>${esc(nom)}</span><span>${pc(d.cum)}</span></li>`:`<li class="e" style="--d:${k}"><span>${k+1}</span>${ficha(d.orden[k])}<span>· · · · ·</span><span></span></li>`);
   if(grupo?d.rank.length:d.pos>=0)S.push({c:'x-rank',f:'#05070f',p:'#8fdc1f2b',h:`<h2 class="e" style="color:var(--slime)">${grupo?`Ranking ${de}`:d.pos===0?'Primer puesto':'Puesto '+(d.pos+1)}</h2><p>Cumplimiento del año${grupo?'':`, entre ${d.n} selectores${d.posDem>=0?`. En demora: puesto ${d.posDem+1} de ${d.nRD}`:''}`}</p><ol class="tabla">${filas.join('')}</ol>`});
-  if(d.aura)S.push({c:'x-aura',f:est[0],h:`<div class="dosc"><div class="halo e" style="--c1:${est[1]};--c2:${est[2]}"><img src="${cara1}" alt=""></div><div class="pal"><p class="e" style="--d:1">Tu aura</p>${d.aura.map((w,k)=>`<h2 class="e" style="--d:${k*2+2}">${w}</h2>`).join('')}${d.comp?`<p class="e" style="--d:9">Tu punto más fuerte: ${esc(d.comp[0].toLowerCase())}, ${d.comp[1]}/10.</p>`:''}</div></div>`});
+  if(d.aura)S.push({c:'x-aura',f:est[0],h:`<div class="dosc"><div class="halo e" style="--c1:${est[1]};--c2:${est[2]}"><img src="${cara1}" alt=""></div><div class="pal"><p class="e" style="--d:1">Tu aura</p>${d.aura.map((w,k)=>`<h2 class="e" style="--d:${k*2+2}">${w}</h2>`).join('')}${d.comp?`<p class="e" style="--d:9">Tu punto más fuerte: ${esc(d.comp[0].toLowerCase())}, ${String(d.comp[1]).replace('.', ',')}/10.</p>`:''}</div></div>`});
   const voz=VOCES[ctx.key]||VOCES.otros,dice=discurso(grupo,MES[mb],mx);
   S.push({c:'x-voz',f:'#070b18',p:'#fff1',dur:dice.length*26+9500,al:hablar,h:`<div class="quien" style="background-image:${art}"></div><div class="globo e" style="--d:2;--m:${col};--mt:${ctx.tinta}"><strong class="b">${esc(voz[0])}</strong><p><span class="fantasma">${esc(dice)}</span><span class="texto" data-t="${esc(dice)}"></span></p></div>`});
   const datos=[['Altas '+YEAR,fmt(d.total)],['Mejor mes',MES[mb]],...(L.length?[['Local',tit(L[0][0])]]:[]),...(Z?[['Zonal',tit(Z[0])]]:[]),['Marca',gana[0]],...(d.cum!=null?[['Cumplimiento',pc(d.cum)]]:[]),...(d.dem!=null?[['Demora',nd(d.dem)+' días']]:[]),...(d.aura?[['Aura',d.aura[0]]]:[])];

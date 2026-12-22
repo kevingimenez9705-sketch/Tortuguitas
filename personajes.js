@@ -3,7 +3,7 @@
 // build, el mismo vendor/three.min.js de la oficina).
 //
 // 1. Selección: los retratos pixel art abajo y, arriba, la tortuga de cada uno (la misma
-//    imagen de index.html) con sus stats de competencias (evaluación real). Se
+//    imagen de index.html) con sus stats de competencias (promedio de sus evaluaciones). Se
 //    elige con flechas + Enter, el mouse o el dedo.
 // 2. Aparición: el retrato vuela al centro y de ahí sale el personaje 3D: Kevin
 //    es Splinter, cada tortuga lleva su bandana y su arma, Albana es April y
@@ -530,20 +530,20 @@ function alCambiarSala(otros) {
   if (Mundo.ok) Mundo.sincronizarRemotos(enAzotea().filter((o) => o.parada !== 'cementerio')); // los del cementerio no se ven
 }
 
-// Stats de la selección: 5 competencias de la evaluación real (competencias.js,
+// Stats de la selección: 5 competencias, promedio de sus evaluaciones (competencias.js,
 // la misma del "Perfil de competencias" del dashboard), de 0 a 10. Sin
 // evaluación cargada ("Otros") van con "?".
 const STATS = [['equipo', 'Trabajo en equipo'], ['liderazgo', 'Liderazgo'], ['comunicacion', 'Comunicación'], ['creatividad', 'Creatividad'], ['adaptabilidad', 'Adaptabilidad']];
 function competencias(m) {
-  const c = window.COMPETENCIAS_DATA && window.COMPETENCIAS_DATA[m.key];
+  const c = window.COMPETENCIAS_PROMEDIO(m.key);
   const cats = window.COMPETENCIAS_CATEGORIAS || [];
-  return STATS.map(([k, label]) => ({ label, v: c ? c.real[cats.findIndex((x) => x.key === k)] : null }));
+  return STATS.map(([k, label]) => ({ label, v: c ? c[cats.findIndex((x) => x.key === k)] : null }));
 }
 function stat(etiqueta, v) {
   const lleno = v == null ? 0 : v * 10;
   return `<div class="pj-stat${v == null ? ' pj-stat--nd' : ''}"><dt>${etiqueta}</dt>
     <div class="pj-stat-barra" aria-hidden="true"><i style="clip-path:inset(0 ${100 - lleno}% 0 0)"></i></div>
-    <dd>${v == null ? '?' : `${v}<small>/10</small>`}</dd></div>`;
+    <dd>${v == null ? '?' : `${String(v).replace('.', ',')}<small>/10</small>`}</dd></div>`;
 }
 
 // "Tu Wrapped" (wrapped.js): en la pantallita, el nombre y las barritas con las altas por mes del integrante marcado.
@@ -567,7 +567,7 @@ function abrirWrapped() {
   const m = EQUIPO[indice];
   window.Wrapped.abrir({
     key: m.key, label: m.label, color: m.color, tinta: tintaSobre(m.color), arte: m.arte, retrato: m.retrato, selectores: m.selectores,
-    comp: (window.COMPETENCIAS_DATA || {})[m.key] || null,
+    comp: window.COMPETENCIAS_PROMEDIO(m.key),
     retratos: Object.fromEntries(EQUIPO.filter((x) => x.retrato && x.selectores).map((x) => [x.selectores[0], x.retrato])),
     exEquipo: EX_EQUIPO,
     alCerrar: () => { pantalla.inert = false; $('#pjWrapped').focus({ preventScroll: true }); },

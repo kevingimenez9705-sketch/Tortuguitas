@@ -578,18 +578,14 @@ body{
   .zona-map-wrap{justify-content:center;}
 }
 
-/* ================= Perfil de competencias (radar autoevaluación vs. real) ================= */
+/* ================= Perfil de competencias (radar con el promedio) ================= */
 /* Solo se muestra cuando el integrante filtrado (?miembro=) tiene datos en
-   COMPETENCIAS_DATA (competencias.js) — ver renderCompetencias en app.js.
-   Por ahora solo Agustín tiene puntajes cargados. */
+   COMPETENCIAS_DATA (competencias.js) — ver renderCompetencias en app.js. */
 .competencias-card{margin-bottom:20px;}
 .competencias-layout{display:grid;grid-template-columns:1.3fr 1fr;gap:24px;align-items:start;}
 @media(max-width:900px){.competencias-layout{grid-template-columns:1fr;}}
 .competencias-chart-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
 .competencias-chart-head h3{margin:0;font-size:15px;}
-.toggle-real{background:#fff;}
-.toggle-real[aria-pressed="true"]{background:var(--orange);border-color:var(--orange);color:#fff;}
-.toggle-real:disabled{cursor:not-allowed;opacity:.55;background:#fff;}
 .radar-wrap{height:320px;}
 .competencias-side{display:flex;flex-direction:column;gap:14px;padding-top:4px;}
 .comp-stat{display:flex;flex-direction:column;gap:2px;padding:10px 14px;border-radius:12px;background:#f7f8fb;border:1px solid var(--border);}
