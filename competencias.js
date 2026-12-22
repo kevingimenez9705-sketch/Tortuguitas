@@ -39,8 +39,7 @@ window.COMPETENCIAS_DATA = {
     nombre: 'Agustina Castillo',
     autoevaluacion: [7.5, 7, 10, 8, 7, 7, 9, 8.5, 8, 10],
     real: [6, 5, 6, 9, 5, 4, 8, 5, 5, 10],
-    // Faltan resolución de problemas y creatividad.
-    tercera: [9, 7, 9, 10, 6, 7, 9, 6, null, null],
+    tercera: [9, 7, 9, 10, 6, 7, 9, 6, 8, 8],
   },
   rafael: {
     nombre: 'Rafael Barberi',
