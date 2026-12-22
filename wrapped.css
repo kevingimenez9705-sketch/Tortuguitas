@@ -150,6 +150,7 @@ body.wz-abierto{overflow:hidden}
 .wz .carta dl div{display:flex;justify-content:space-between;gap:14px;padding:6px 0;border-bottom:2px solid #0b10201c;font-size:16px}
 .wz .carta dl div:last-child{border:0}.wz .carta dt{flex:none}.wz .carta dd{margin:0;font-weight:900;text-align:right}
 @media(max-width:700px){
+ .wz .x-carta .fila{gap:8px;justify-content:center;flex-wrap:nowrap}.wz .x-carta .btn{padding:14px 11px;font-size:13px;white-space:nowrap}
  .wz .x-local .cuadra,.wz .dosc{grid-template-columns:minmax(0,1fr)}
  .wz .dosc{align-content:center;gap:28px}.wz .pizza{width:min(84%,42vh)}.wz .halo{width:min(56%,32vh)}.wz .pal{text-align:center}
  .wz .x-local .cuadra{gap:0}.wz .otros{order:-1;margin-bottom:18px}.wz .otros li{padding:6px 0}.wz .vidriera{height:14vh}
