@@ -39,6 +39,8 @@ window.COMPETENCIAS_DATA = {
     nombre: 'Agustina Castillo',
     autoevaluacion: [7.5, 7, 10, 8, 7, 7, 9, 8.5, 8, 10],
     real: [6, 5, 6, 9, 5, 4, 8, 5, 5, 10],
+    // Faltan resolución de problemas y creatividad.
+    tercera: [9, 7, 9, 10, 6, 7, 9, 6, null, null],
   },
   rafael: {
     nombre: 'Rafael Barberi',
@@ -71,5 +73,9 @@ window.COMPETENCIAS_PROMEDIO = (key) => {
   const c = window.COMPETENCIAS_DATA[key];
   if (!c) return null;
   const evs = [c.autoevaluacion, c.real, c.tercera].filter(Boolean);
-  return window.COMPETENCIAS_CATEGORIAS.map(({ key: k }, i) => c.ajuste?.[k] ?? Math.round(evs.reduce((a, e) => a + e[i], 0) / evs.length * 10) / 10);
+  return window.COMPETENCIAS_CATEGORIAS.map(({ key: k }, i) => {
+    if (c.ajuste && c.ajuste[k] != null) return c.ajuste[k];
+    const notas = evs.map((e) => e[i]).filter((n) => n != null); // null: punto sin evaluar
+    return Math.round(notas.reduce((a, n) => a + n, 0) / notas.length * 10) / 10;
+  });
 };
