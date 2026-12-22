@@ -13,6 +13,8 @@ window.Wrapped = (() => {
   const YEAR = 2026;
   const DUR = 7500; // ms por escena (la escena puede traer su propio dur)
   const POR_COLECTIVO = 45; // personas sentadas por colectivo, para la comparación
+  // Cumplimiento promedio del equipo en años sin detalle (el mismo dato que CUMPL_ANUAL de app.js)
+  const CUMPL_ANUAL = { 2024: 0.76, 2025: 0.82 };
   const MES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
   const quieto = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -98,6 +100,16 @@ window.Wrapped = (() => {
     });
     return [...m].map(([k, x]) => [k, sum(x), x[1] > x[0] ? 'Extremas' : 'Sabores']).sort((a, b) => b[1] - a[1]).slice(0, n);
   }
+  // Años anteriores, solo para el equipo: altas por mes y por marca. Piccola va aparte, como en el dashboard.
+  function porAnio() {
+    return [YEAR - 2, YEAR - 1, YEAR].map((y) => {
+      const m = Array(12).fill(0);
+      let sabores = 0;
+      window.ALTAS_DATA.altas.forEach((r) => { if (r.mes.startsWith(y + '-')) { m[mesDe(r)]++; if (r.marca === 'Sabores') sabores++; } });
+      const total = m.reduce((a, b) => a + b, 0);
+      return { y, m, total, sabores, extremas: total - sabores };
+    }).filter((a) => a.total);
+  }
   function calcular(ctx) {
     const D = window.ALTAS_DATA;
     const set = ctx.selectores ? new Set(ctx.selectores) : null;
@@ -159,6 +171,7 @@ window.Wrapped = (() => {
       dem: conDem.length ? demoraProm(conDem) : null, nDem: conDem.length, hist,
       fuera: conDem.filter(tarde).length, nPlazo: conDem.length,
       mesesDem: md.length > 1 ? `de ${md[0]} a ${md[md.length - 1]}` : `de ${md[0]}`,
+      anios: set ? [] : porAnio(),
       semanas, perfectas: semanas.filter((s) => s.p >= 1).length, zonas,
       aura: AURAS[ctx.key] || null, comp,
     };
@@ -383,10 +396,14 @@ function pizza(){
   }
   // Lo que se destaca de cada uno sale de sus datos: cumplimiento, rapidez, semanas perfectas o su
   // mejor mes. Nunca se compara por volumen de altas.
+  function masQueAntes() {
+    const [antes, hoy] = d.anios.slice(-2);
+    return hoy && hoy.total > antes.total ? `Son ${fmt(hoy.total - antes.total)} más que en ${antes.y}.` : '';
+  }
   function discurso(grupo, mesTop, maxMes) {
     const v = VOCES[ctx.key] || VOCES.otros;
     const logro = grupo
-      ? (d.cum != null ? `Cumplieron el ${pc(d.cum)} de lo que les pidieron.` : '')
+      ? [masQueAntes(), d.cum != null ? `Cumplieron el ${pc(d.cum)} de lo que les pidieron.` : ''].join(' ').trim()
       : d.pos === 0 ? `Nadie cumplió más que vos: ${pc(d.cum)} en el año.`
         : d.posDem === 0 ? `Fuiste quien más rápido cubrió las vacantes ${d.mesesDem}: ${d.dem.toFixed(1).replace('.', ',')} días en promedio.`
           : d.perfectas > 4 ? `Cerraste ${d.perfectas} semanas al 100%, sin una vacante pendiente.`
@@ -438,6 +455,16 @@ function pizza(){
   S.push({c:'x-tapa',art,h:`<h1 class="e">${grupo?Quien:esc(nom)}<span>${YEAR}</span></h1><p class="e" style="--d:1">${grupo?`El año ${de} ya está listo para ver.`:'Tu año en Selección ya está listo para ver.'}</p><div class="fila e" style="--d:2"><button class="btn" data-a="ver">▶ Ver ${grupo?'el':'mi'} Wrapped</button><button class="btn dos" data-a="no">Ahora no</button></div>`});
   S.push({c:'x-altas',f:'#ffc52e',t:'#0b1020',pts:'numero',tono:()=>'#0b1020',h:`<h2 class="e">${grupo?Quien+' hizo':'Hiciste'}</h2><div class="fin"><h2 class="e" style="--d:5">altas en ${d.activos} ${d.activos===1?'mes':'meses'}</h2><p class="e" style="--d:7">Cada punto es una persona que ingresó. En promedio, ${fmt(d.avg)} por mes${d.prev?` y ${pc(Math.abs(d.total-d.prev)/d.prev)} ${d.total>=d.prev?'más':'menos'} que en ${YEAR-1}`:''}.</p></div>`});
   S.push({c:'x-mes',f:'#141b45',p:'#fff1',pts:'meses',tono:q=>q.m===mb?'#ffc52e':'#7f8fe0',h:`<h2 class="e">${MES[mb]} fue ${grupo?'el':'tu'} mes</h2><p class="e" style="--d:1">${fmt(mx)} personas ingresaron en ${MES[mb].toLowerCase()}, el pico del año.</p><div class="ejes e" style="--d:3">${tot.map((n,k)=>`<div><b>${k===mb?fmt(n):''}</b><span>${MES[k].slice(0,3)}</span></div>`).join('')}</div>`});
+  // Comparación con otros años (solo en el Wrapped del equipo)
+  const A=d.anios,ant=A.length>1?A[A.length-2]:null;
+  if(ant){
+   const hoy=A[A.length-1],pri=A[0],top=Math.max(...A.map(a=>a.total)),dif=hoy.total/pri.total-1;
+   const cumDe=a=>a.y===YEAR?d.cum:CUMPL_ANUAL[a.y],signo=x=>(x>=0?'+':'−')+pc(Math.abs(x));
+   S.push({c:'x-anios',f:'#0b3b4f',p:'#fff1',h:`<h2 class="e">De ${fmt(pri.total)} a ${fmt(hoy.total)} altas</h2><p class="e" style="--d:1">El equipo ${dif>=0?'creció':'bajó'} ${pc(Math.abs(dif))} entre ${pri.y} y ${hoy.y}. <b class="sab">Sabores</b> <b class="ext">Extremas</b></p><div class="anios">${A.map((a,k)=>`<div class="anio${a===hoy?' hoy':''}" style="--d:${k}">${k?`<em class="b">${signo(a.total/A[k-1].total-1)}</em>`:''}<b class="b">${fmt(a.total)}</b><div class="col" style="--h:${a.total/top}"><i style="flex:${a.extremas}"></i><i style="flex:${a.sabores}"></i></div><span class="b">${a.y}</span>${cumDe(a)!=null?`<small>Cumplimiento ${pc(cumDe(a)).replace(',0%','%')}</small>`:''}</div>`).join('')}</div>`});
+   const ya=new Date(),curso=ya.getFullYear()===YEAR?ya.getMonth():-1,hay=hoy.m.map((n,k)=>n>0&&ant.m[k]>0),gano=hoy.m.map((n,k)=>hay[k]&&n>ant.m[k]);
+   const g=gano.filter(Boolean).length,tm=hay.filter(Boolean).length,mm=Math.max(...hoy.m,...ant.m);
+   S.push({c:'x-vs',f:'#2a1650',p:'#fff1',h:`<h2 class="e">${g} de ${tm} meses arriba de ${ant.y}</h2><p class="e" style="--d:1"><b class="hoy">${YEAR}</b> contra <b class="antes">${ant.y}</b>, mes a mes.${curso>=0&&hay[curso]?` ${MES[curso]} todavía está en curso.`:''}</p><div class="meses">${MES.map((m,k)=>`<div style="--d:${k}" class="${gano[k]?'gana':''}"><div><i style="--h:${ant.m[k]/mm}"><b>${ant.m[k]||''}</b></i><i style="--h:${hoy.m[k]/mm}"><b>${hoy.m[k]||''}</b></i></div><span>${m.slice(0,3)}</span></div>`).join('')}</div>`});
+  }
   S.push({c:'x-marca',f:'#fff8e8',p:'#0b10201a',t:'#0b1020',pts:'marcas',tono:q=>q.s?'#f08a00':'#d3242b',h:`<h2 class="e">${grupo?Quien+' es':'Sos'} ${gana[1]/d.total>.9?'puro':'más'} ${gana[0].split(' ').pop()==='Express'?'Sabores':'Extremas'}</h2><p class="e" style="--d:1">${pc(gana[1]/d.total)} de ${grupo?'las':'tus'} altas fue para ${gana[0]}.</p>
    ${['sabores','extremas'].map((m,k)=>`<div class="pila e" data-k="${k}" style="--d:3"><img src="images/logo-${m}.png" alt=""></div><div class="dato e" data-k="${k}" style="--d:5"><b class="b">${fmt(k?ext:sa)}</b>${k?'Extremas':'Sabores'}</div>`).join('')}`});
   const nb=Math.floor(d.total/POR_COLECTIVO);
