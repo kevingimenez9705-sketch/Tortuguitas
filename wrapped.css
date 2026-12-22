@@ -120,12 +120,6 @@ body.wz-abierto{overflow:hidden}
 .wz .tabla .cara{width:min(44px,6.4vh);aspect-ratio:1;border-radius:8px;font-size:16px;background:#26305c}
 .wz .tabla .yo{background:var(--slime);color:var(--noche);border-radius:12px;font-size:1.25em;padding-block:.35em}
 .wz .esc.on .tabla .yo{animation:wz-entra .5s calc(.35s + var(--d)*.14s) both,wz-late 1s 1.8s steps(1) 4}@keyframes wz-late{50%{background:var(--queso)}}
-/* torre: cada puesto es un piso y arriba está la azotea; los demás no se nombran */
-.wz .torre{width:min(560px,100%);border:6px solid #2b3358;border-bottom:0;background:#141a33;position:relative;margin-top:26px}
-.wz .torre::before{content:"";position:absolute;left:62%;bottom:100%;width:64px;height:30px;background:#2b3358;border-radius:8px 8px 0 0;box-shadow:-190px 14px 0 -8px #2b3358}
-.wz .torre li{grid-template-columns:2em minmax(0,1fr);min-height:min(48px,6.4vh);border-top:3px solid #2b3358}
-.wz .torre .luces{height:min(24px,3.4vh);background:repeating-linear-gradient(90deg,#ffc52e55 0 26px,transparent 26px 44px,#ffffff14 44px 70px,transparent 70px 88px)}
-.wz .torre .yo{grid-template-columns:2em 48px minmax(0,1fr) auto;margin:0 -22px}
 /* aura */
 .wz .halo{position:relative;width:min(80%,56vh);aspect-ratio:3/4;justify-self:center}
 .wz .halo::before{content:"";position:absolute;left:-22%;right:-22%;top:50%;aspect-ratio:1;margin-top:-72%;border-radius:50%;background:repeating-conic-gradient(var(--c1) 0 12deg,var(--c2) 12deg 24deg);animation:wz-sol 24s linear infinite}
@@ -158,7 +152,6 @@ body.wz-abierto{overflow:hidden}
  .wz .dupla{gap:10px}.wz .dupla figure{width:45%;border-width:5px}.wz .dupla .mas{margin:0 -4px}
  .wz .mapa{width:min(88%,40vh)}.wz .x-mapa .dosc{gap:14px}
  .wz .pizzas{gap:3px}.wz .pizzas span{height:min(9vh,56px);border-radius:8px;font-size:11px}.wz .pizzas .ok{font-size:21px}.wz .pizzas>div{font-size:11px}
- .wz .torre{width:calc(100% - 32px)}.wz .torre .yo{margin:0 -18px}
  .wz .quien{inset:0 0 46%;-webkit-mask:linear-gradient(#000 70%,transparent);mask:linear-gradient(#000 70%,transparent)}
  .wz .globo{top:auto;bottom:5vh;translate:0 0;left:18px;right:18px;width:auto}
  .wz .globo::after{left:72%;top:auto;bottom:100%;border:18px solid transparent;border-bottom:34px solid var(--papel);border-top:0;filter:drop-shadow(0 -6px 0 var(--noche))}
@@ -169,8 +162,8 @@ body.wz-abierto{overflow:hidden}
 @media(max-height:620px) and (min-width:701px){
  .wz .esc{padding-top:62px}.wz .esc h2{font-size:clamp(28px,8vh,48px)}.wz .carta .foto{height:96px}.wz .x-carta{gap:12px}
  .wz .carta dl div{padding:3px 0;font-size:15px}.wz .x-carta .btn{padding:11px 20px;font-size:16px}.wz .x-rank{gap:6px;padding-bottom:12px}
- .wz .x-rank h2{font-size:32px}.wz .tabla{font-size:17px}.wz .tabla li{min-height:0;padding-block:2px}.wz .tabla .cara{width:30px}.wz .torre .yo{font-size:21px}
- .wz .torre li{height:6.2vh}.wz .torre .yo{height:8.5vh}.wz .carta h2{font-size:23px}
+ .wz .x-rank h2{font-size:32px}.wz .tabla{font-size:17px}.wz .tabla li{min-height:0;padding-block:2px}.wz .tabla .cara{width:30px}.wz .tabla .yo{font-size:21px}
+ .wz .carta h2{font-size:23px}
 }
 @media(max-height:720px) and (max-width:700px){
  .wz .esc{padding-top:74px}.wz .mapa{width:min(80%,33vh)}.wz .zonas{gap:5px}.wz .zonas i{height:8px}
