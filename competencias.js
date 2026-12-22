@@ -26,12 +26,14 @@ window.COMPETENCIAS_CATEGORIAS = [
 
 // Tres evaluaciones por persona: autoevaluacion, real y tercera (dic 2026).
 // A quien le falte "tercera" se le promedian las dos que tiene.
+// "ajuste" (opcional): nota final puesta a mano por Kevin; reemplaza al promedio de esa competencia.
 window.COMPETENCIAS_DATA = {
   agustin: {
     nombre: 'Agustín Márquez',
     autoevaluacion: [9, 9, 8, 9, 9, 9, 10, 8, 9, 10],
     real: [8, 7.5, 8.5, 7.5, 7, 7.5, 9, 8, 7.5, 8],
     tercera: [8, 8, 7, 10, 7, 7, 10, 9, 9, 10],
+    ajuste: { adaptabilidad: 7.6, comunicacion: 6.3 },
   },
   agustina: {
     nombre: 'Agustina Castillo',
@@ -69,5 +71,5 @@ window.COMPETENCIAS_PROMEDIO = (key) => {
   const c = window.COMPETENCIAS_DATA[key];
   if (!c) return null;
   const evs = [c.autoevaluacion, c.real, c.tercera].filter(Boolean);
-  return window.COMPETENCIAS_CATEGORIAS.map((_, i) => Math.round(evs.reduce((a, e) => a + e[i], 0) / evs.length * 10) / 10);
+  return window.COMPETENCIAS_CATEGORIAS.map(({ key: k }, i) => c.ajuste?.[k] ?? Math.round(evs.reduce((a, e) => a + e[i], 0) / evs.length * 10) / 10);
 };
