@@ -109,6 +109,28 @@ body.wz-abierto{overflow:hidden}
 .wz .zonas{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px;font-weight:700}
 .wz .zonas li{display:grid;grid-template-columns:1fr auto;gap:4px 12px}
 .wz .zonas i{grid-column:1/-1;height:12px;border-radius:6px;background:linear-gradient(90deg,var(--queso) calc(var(--v)*100%),#fff2 0)}
+/* remontada */
+.wz .x-rem h2{color:var(--slime)}.wz .x-rem p{max-width:48em}
+.wz .curva{flex:1;min-height:0;display:flex;flex-direction:column;margin-top:clamp(84px,17vh,130px)}
+.wz .lienzo{position:relative;flex:1;min-height:0;border-bottom:3px solid #fff4}
+.wz .lienzo svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.wz .lienzo polyline{fill:none;stroke:var(--slime);stroke-width:7;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.wz .lienzo i{position:absolute;width:14px;height:14px;margin:-7px;border-radius:50%;background:#fff}
+.wz .lienzo>b{position:absolute;transform:translate(-50%,16px);font-size:clamp(17px,2.2vw,30px)}
+.wz .meta{position:absolute;transform:translate(-50%,-50%);display:grid;justify-items:center}
+.wz .meta img{width:clamp(46px,9vh,76px);aspect-ratio:1;object-fit:cover;object-position:50% 20%;border-radius:50%;border:4px solid var(--queso);background:var(--noche)}
+.wz .meta b{position:absolute;right:-8px;bottom:calc(100% + 8px);padding:4px 12px;border-radius:12px;background:var(--queso);color:var(--noche);font-size:clamp(22px,3.6vw,50px)}
+.wz .pie{display:grid;grid-template-columns:repeat(12,1fr);text-align:center;font-weight:700;font-size:clamp(11px,1.3vw,17px);padding-top:8px}
+.wz .esc.on .lienzo svg{animation:wz-abre 1.8s cubic-bezier(.5,0,.3,1) .5s both}@keyframes wz-abre{from{clip-path:inset(-20% 100% -20% 0)}to{clip-path:inset(-20% -5% -20% 0)}}
+.wz .esc.on .lienzo i{animation:wz-aparece .3s calc(.6s + var(--d)*.14s) both}.wz .esc.on .meta{animation:wz-aparece .5s 2.2s both}@keyframes wz-aparece{from{opacity:0}}
+/* aperturas */
+.wz .cuadras{flex:1;min-height:0;margin-top:18px;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:clamp(10px,3vh,26px) clamp(8px,2vw,26px)}
+.wz .tienda{width:min(17%,190px);text-align:center;background:var(--noche);border:4px solid var(--noche);border-radius:12px;overflow:hidden}
+.wz .tienda span{display:grid;place-items:center;height:2.9em;padding:0 4px;font-size:clamp(11px,1.25vw,17px);line-height:1.05}
+.wz .tienda i{display:block;height:clamp(12px,2.6vh,20px);background:repeating-linear-gradient(90deg,var(--tomate) 0 14px,#fff 14px 28px);border-radius:0 0 6px 6px}
+.wz .tienda div{display:flex;align-items:center;justify-content:center;gap:8px;padding:clamp(6px,1.6vh,14px) 4px;background:#ffdf87;color:var(--noche)}
+.wz .tienda img{width:clamp(24px,5.2vh,42px)}.wz .tienda b{font-size:clamp(20px,4.6vh,36px)}
+.wz .esc.on .tienda{animation:wz-planta .5s cubic-bezier(.2,1.6,.4,1) calc(.4s + var(--d)*.12s) both}@keyframes wz-planta{from{opacity:0;transform:scale(.3) translateY(60px)}}
 /* semanas */
 .wz .pizzas{flex:1;min-height:0;margin-top:18px;display:flex;align-items:flex-end;justify-content:space-between;gap:clamp(3px,1vw,14px)}
 .wz .pizzas>div{flex:1;max-width:96px;text-align:center;font-weight:700;font-size:clamp(13px,1.3vw,17px)}
@@ -155,6 +177,7 @@ body.wz-abierto{overflow:hidden}
 .wz .carta dl div{display:flex;justify-content:space-between;gap:14px;padding:6px 0;border-bottom:2px solid #0b10201c;font-size:16px}
 .wz .carta dl div:last-child{border:0}.wz .carta dt{flex:none}.wz .carta dd{margin:0;font-weight:900;text-align:right}
 @media(max-width:700px){
+ .wz .tienda{width:30%}.wz .lienzo i{width:10px;height:10px;margin:-5px}.wz .lienzo polyline{stroke-width:5}.wz .meta img{width:46px;border-width:3px}.wz .meta b{right:0}.wz .tienda div{gap:5px}.wz .tienda img{width:28px}.wz .tienda b{font-size:23px}.wz .lienzo>b{transform:translate(-30%,14px)}
  .wz .x-carta .fila{gap:8px;justify-content:center;flex-wrap:nowrap}.wz .x-carta .btn{padding:14px 11px;font-size:13px;white-space:nowrap}
  .wz .x-local .cuadra,.wz .dosc{grid-template-columns:minmax(0,1fr)}
  .wz .dosc{align-content:center;gap:28px}.wz .pizza{width:min(84%,42vh)}.wz .halo{width:min(56%,32vh)}.wz .pal{text-align:center}
