@@ -59,6 +59,7 @@ window.COMPETENCIAS_DATA = {
     nombre: 'Kevin García',
     autoevaluacion: [8.5, 8.5, 9, 8, 9.5, 9, 7, 7.5, 9, 6.5],
     real: [8, 9, 9, 8, 9, 9, 8, 9, 9, 7],
+    tercera: [7, 8, 9, 8, 10, 9, 8, 6, 9, 6],
   },
 };
 
