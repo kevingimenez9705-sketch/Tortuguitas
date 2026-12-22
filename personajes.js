@@ -546,7 +546,7 @@ function stat(etiqueta, v) {
     <dd>${v == null ? '?' : `${v}<small>/10</small>`}</dd></div>`;
 }
 
-// Banda "Tu Wrapped" (wrapped.js): barritas con las altas por mes del integrante marcado.
+// "Tu Wrapped" (wrapped.js): en la pantallita, el nombre y las barritas con las altas por mes del integrante marcado.
 function pintarWrapped(m) {
   const meses = window.Wrapped.meses(m.selectores);
   const max = Math.max(...meses);
@@ -555,8 +555,9 @@ function pintarWrapped(m) {
   if (!max) return;
   const nombre = m.label.split(' ')[0];
   const deUno = m.selectores && m.selectores.length === 1;
-  $('#pjWrappedTitulo').textContent = deUno ? `Tu Wrapped ${window.Wrapped.YEAR}` : m.selectores ? 'El Wrapped del grupo' : 'El Wrapped del equipo';
-  $('#pjWrappedSub').textContent = deUno ? `${nombre}, mirá tus altas, tu local, tu zonal y tu aura.` : `Las altas, los locales y el ranking de ${window.Wrapped.YEAR}.`;
+  $('#pjWrappedNombre').textContent = nombre;
+  $('#pjWrappedTitulo').textContent = deUno ? `Tu Wrapped ${window.Wrapped.YEAR}` : m.selectores ? 'Wrapped del grupo' : 'Wrapped del equipo';
+  $('#pjWrappedSub').textContent = deUno ? `Mirá tu año, ${nombre}.` : `Mirá el año ${window.Wrapped.YEAR} completo.`;
   const barras = $('#pjWrappedBarras');
   if (!barras.children.length) barras.innerHTML = meses.map((_, k) => `<i style="--n:${k}"></i>`).join('');
   [...barras.children].forEach((b, k) => b.style.setProperty('--h', Math.max(5, meses[k] / max * 100) + '%'));

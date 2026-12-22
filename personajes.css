@@ -324,36 +324,70 @@ body.pj.pj--jugando{overflow:hidden;}
 }
 
 .pj-acciones{display:flex;flex-direction:column;align-items:center;gap:8px;}
-/* Banda "Tu Wrapped": abre el año del integrante marcado (wrapped.js) */
+/* "Tu Wrapped": abre el año del integrante marcado (wrapped.js). Misma chapa
+   que las fichas: pantallita con su nombre y sus altas por mes, y tecla en su color. */
 .pj .pj-wrapped{
   display:grid;
   grid-template-columns:auto minmax(0,1fr) auto;
-  gap:clamp(16px,3vw,40px);
+  gap:18px;
   align-items:center;
-  width:100%;
-  min-height:140px;
-  margin:12px 0 10px;
-  padding:16px clamp(18px,3vw,36px);
-  border:0;
+  width:min(620px,100%);
+  margin:14px 0 6px;
+  padding:12px 14px;
+  border:2px solid #0c0a07;
   border-radius:22px;
-  background:radial-gradient(circle,#0b102014 32%,transparent 34%) 0 0/16px 16px #ffc52e;
-  color:#0b1020;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.03) 0 1px, transparent 1px 4px),
+    linear-gradient(180deg, #6a6255, #3d382f);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2), inset 0 -2px 0 rgba(0,0,0,.35), 0 5px 0 #0c0a07, 0 0 30px -6px var(--c-osc);
   text-align:left;
-  box-shadow:0 8px 0 #a87500;
   cursor:pointer;
-  transition:transform .15s ease, box-shadow .15s ease;
+  transition:transform .15s ease, box-shadow .25s ease;
 }
-.pj-wrapped:hover{transform:translateY(-3px);}
-.pj .pj-wrapped:active{transform:translateY(6px);box-shadow:0 2px 0 #a87500;}
-.pj-wrapped:focus-visible{outline:3px solid #fff;outline-offset:3px;}
-.pj-wrapped-play{width:80px;height:80px;border-radius:50%;background:#0b1020;display:grid;place-items:center;animation:pj-wrapped-pulso 1.8s ease-out infinite;}
-.pj-wrapped-play svg{width:34px;fill:#ffc52e;margin-left:6px;}
-@keyframes pj-wrapped-pulso{from{box-shadow:0 0 0 0 #0b102080;}to{box-shadow:0 0 0 24px #0b102000;}}
-.pj-wrapped-texto strong{display:block;font:400 clamp(26px,3.6vw,46px)/1.02 Bungee,sans-serif;}
-.pj-wrapped-texto span{font:500 17px/1.45 Rubik,system-ui,sans-serif;}
-.pj-wrapped-barras{display:flex;align-items:flex-end;gap:5px;height:92px;}
-.pj-wrapped-barras i{width:13px;height:var(--h);border-radius:4px 4px 0 0;background:#0b1020;transform-origin:bottom;transition:height .5s ease;animation:pj-wrapped-late 1.1s ease-in-out calc(var(--n) * -.17s) infinite alternate;}
-@keyframes pj-wrapped-late{to{transform:scaleY(.72);}}
+.pj .pj-wrapped:hover{transform:translateY(-2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.2), 0 0 0 2px #ffcf3f, 0 7px 0 #0c0a07, 0 0 38px -2px var(--c-osc);}
+.pj .pj-wrapped:active{transform:translateY(4px);box-shadow:inset 0 2px 4px rgba(0,0,0,.5), 0 1px 0 #0c0a07;}
+.pj-wrapped:focus-visible{outline:3px solid #fff;outline-offset:4px;}
+.pj-wrapped-lcd{
+  display:grid;
+  gap:8px;
+  width:168px;
+  padding:9px 11px;
+  border-radius:12px;
+  background:repeating-linear-gradient(0deg, rgba(255,255,255,.05) 0 1px, transparent 1px 3px), #050403;
+  box-shadow:inset 0 2px 5px rgba(0,0,0,.9), 0 1px 0 rgba(255,255,255,.15);
+  font-family:var(--pj-pixel);
+  font-size:9px;
+  text-transform:uppercase;
+  color:#ffcf3f;
+  text-shadow:0 0 6px #ff8a00;
+}
+.pj-wrapped-barras{display:flex;align-items:flex-end;gap:3px;height:32px;}
+.pj-wrapped-barras i{
+  flex:1;
+  height:var(--h);
+  background:repeating-linear-gradient(0deg, var(--c-osc) 0 3px, transparent 3px 4px);
+  transition:height .4s steps(6);
+}
+.pj-wrapped-texto strong{
+  display:block;
+  font-family:var(--pj-placa);
+  font-weight:400;
+  font-size:clamp(20px, 3vw, 28px);
+  line-height:1.1;
+  color:#efe9dc;
+  text-shadow:2px 2px 0 #1b1712;
+}
+.pj-wrapped-texto span{display:block;margin-top:3px;font-size:14px;color:#efe9dc;}
+.pj-wrapped-play{
+  display:grid;
+  place-items:center;
+  width:54px;height:54px;
+  border:2px solid #0c0a07;
+  border-radius:14px;
+  background:var(--c);
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.3), 0 4px 0 color-mix(in srgb, var(--c) 45%, #000);
+}
+.pj-wrapped-play svg{width:22px;margin-left:4px;fill:var(--c-tinta);}
 .pj-tip{margin:0;font-size:13px;color:var(--pj-texto-3);}
 
 @media (max-width:760px){
@@ -370,11 +404,8 @@ body.pj.pj--jugando{overflow:hidden;}
   .pj-slot-pantalla{height:14px;}
   .pj-slot.pj--marcado .pj-slot-pantalla::after{font-size:7px;}
   .pj-slot-nombre{font-size:10px;padding:2px 4px 1px;}
-  .pj .pj-wrapped{grid-template-columns:auto minmax(0,1fr);min-height:0;}
-  .pj-wrapped-barras{display:none;}
-  .pj-wrapped-play{width:62px;height:62px;}
-  .pj-wrapped-play svg{width:26px;}
-  .pj-wrapped-texto strong{font-size:23px;}
+  .pj .pj-wrapped{grid-template-columns:minmax(0,1fr) auto;gap:12px;}
+  .pj-wrapped-lcd{grid-column:1 / -1;width:100%;}
 }
 
 /* ───────────── 2. Azotea ───────────── */
@@ -677,7 +708,7 @@ body.pj.pj--jugando{overflow:hidden;}
 @media (prefers-reduced-motion: reduce){
   .pj-slot,.pj-arte,.pj-arte::after,.pj-ficha > *,.pj-stat-barra i,.pj-periodo,.pj-panel,.pj-etiqueta{transition:none !important;animation:none !important;}
   .pj-slot.pj--titila .pj-slot-pantalla::after,.pj-aviso{animation:none !important;}
-  .pj-wrapped,.pj-wrapped-play,.pj-wrapped-barras i{transition:none !important;animation:none !important;}
+  .pj-wrapped,.pj-wrapped-barras i{transition:none !important;}
 }
 
 /* ───────────── 4. Multijugador ───────────── */
