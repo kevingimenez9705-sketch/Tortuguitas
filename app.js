@@ -1067,23 +1067,4 @@
     render();
     renderAnios();
   });
-
-  // Botón "Resumen de tu año" (resumen.js): solo lee los mismos datos.
-  if (window.ResumenAnual) {
-    const person = member || KEVIN;
-    window.ResumenAnual.init({
-      key: MIEMBRO_KEY || 'kevin',
-      data: DATA,
-      selectors: member ? member.selectors : null,
-      name: person.label.split(' ')[0],
-      label: person.label,
-      color: person.color,
-      avatar: person.avatar,
-      tortuga: person.tortuga,
-      comp: (window.COMPETENCIAS_DATA && window.COMPETENCIAS_DATA[MIEMBRO_KEY || 'kevin']) || null,
-      // Foto de cada selector para el ranking del resumen
-      fotos: Object.assign({ Emiliano: 'images/emiliano-pravato.jpg' }, ...Object.values(MEMBER_MAP)
-        .filter(m => m.avatar && m.selectors.length === 1).map(m => ({ [m.selectors[0]]: m.avatar }))),
-    });
-  }
 })();
