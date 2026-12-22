@@ -1,5 +1,5 @@
 // wrapped.js — "Tu Wrapped": el año de cada integrante contado a pantalla completa.
-// Se abre desde la banda amarilla de "Elegí tu personaje" (personajes.js).
+// Se abre desde la chapa "Tu Wrapped" de "Elegí tu personaje" (personajes.js).
 //
 // Solo LEE los datos del dashboard (window.ALTAS_DATA, con los meses en vivo de El Dojo que suma
 // vivo.js, y COMPETENCIAS_DATA): se calcula al abrir. Período fijo: enero a diciembre de YEAR.
