@@ -120,6 +120,7 @@ body.wz-abierto{overflow:hidden}
 .wz .tabla .cara{width:min(44px,6.4vh);aspect-ratio:1;border-radius:8px;font-size:16px;background:#26305c}
 .wz .tabla .yo{background:var(--slime);color:var(--noche);border-radius:12px;font-size:1.25em;padding-block:.35em}
 .wz .esc.on .tabla .yo{animation:wz-entra .5s calc(.35s + var(--d)*.14s) both,wz-late 1s 1.8s steps(1) 4}@keyframes wz-late{50%{background:var(--queso)}}
+.wz .tabla .tumba{background:#1a2140;font-size:min(26px,4vh)}
 /* aura */
 .wz .halo{position:relative;width:min(80%,56vh);aspect-ratio:3/4;justify-self:center}
 .wz .halo::before{content:"";position:absolute;left:-22%;right:-22%;top:50%;aspect-ratio:1;margin-top:-72%;border-radius:50%;background:repeating-conic-gradient(var(--c1) 0 12deg,var(--c2) 12deg 24deg);animation:wz-sol 24s linear infinite}
