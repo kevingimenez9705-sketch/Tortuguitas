@@ -36,7 +36,7 @@
 // presentismo sin las altas sin dato de ingreso, cumplimiento = enviados /
 // vacantes (tope 100%), y si el período no tiene cumplimiento cargado se usan
 // todos los meses disponibles. El ranking compara presentismo y cumplimiento
-// (nunca volumen de altas), igual que el resumen del año.
+// (nunca volumen de altas), igual que el Wrapped.
 // Sin WebGL, o si three.js no carga, las paradas se muestran como tarjetas.
 import { crearSala } from './sala.js?v=20261020b';
 import { armarCementerio, DURACION as DURACION_CEM, BORDE as BORDE_CEM } from './cementerio.js?v=20261021b';
@@ -546,6 +546,34 @@ function stat(etiqueta, v) {
     <dd>${v == null ? '?' : `${v}<small>/10</small>`}</dd></div>`;
 }
 
+// Banda "Tu Wrapped" (wrapped.js): barritas con las altas por mes del integrante marcado.
+function pintarWrapped(m) {
+  const meses = window.Wrapped.meses(m.selectores);
+  const max = Math.max(...meses);
+  const banda = $('#pjWrapped');
+  banda.hidden = !max;
+  if (!max) return;
+  const nombre = m.label.split(' ')[0];
+  const deUno = m.selectores && m.selectores.length === 1;
+  $('#pjWrappedTitulo').textContent = deUno ? `Tu Wrapped ${window.Wrapped.YEAR}` : m.selectores ? 'El Wrapped del grupo' : 'El Wrapped del equipo';
+  $('#pjWrappedSub').textContent = deUno ? `${nombre}, mirá tus altas, tu local, tu zonal y tu aura.` : `Las altas, los locales y el ranking de ${window.Wrapped.YEAR}.`;
+  const barras = $('#pjWrappedBarras');
+  if (!barras.children.length) barras.innerHTML = meses.map((_, k) => `<i style="--n:${k}"></i>`).join('');
+  [...barras.children].forEach((b, k) => b.style.setProperty('--h', Math.max(5, meses[k] / max * 100) + '%'));
+}
+function abrirWrapped() {
+  if (confirmando) return;
+  const m = EQUIPO[indice];
+  window.Wrapped.abrir({
+    key: m.key, label: m.label, color: m.color, tinta: tintaSobre(m.color), arte: m.arte, retrato: m.retrato, selectores: m.selectores,
+    comp: (window.COMPETENCIAS_DATA || {})[m.key] || null,
+    retratos: Object.fromEntries(EQUIPO.filter((x) => x.retrato && x.selectores).map((x) => [x.selectores[0], x.retrato])),
+    exEquipo: EX_EQUIPO,
+    alCerrar: () => { pantalla.inert = false; $('#pjWrapped').focus({ preventScroll: true }); },
+  });
+  pantalla.inert = true;
+}
+
 function previsualizar(i, sonar) {
   indice = (i + EQUIPO.length) % EQUIPO.length;
   const m = EQUIPO[indice];
@@ -556,6 +584,7 @@ function previsualizar(i, sonar) {
     const img = b.querySelector('img');
     if (img) img.src = k === indice ? img.dataset.elegido : img.dataset.normal;
   });
+  pintarWrapped(m);
   pintarSala();
   if (sala && pantalla.hidden === false) sala.actualizar({ mira: m.key });
   const prev = $('#pjPreview');
@@ -589,12 +618,12 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     previsualizar(indice + paso, true);
     slotsEl.querySelectorAll('.pj-slot')[indice].focus({ preventScroll: true });
-  } else if (e.key === 'Enter' && !e.target.closest('a, .pj-sonido')) {
+  } else if (e.key === 'Enter' && !e.target.closest('a, .pj-sonido, .pj-wrapped')) {
     e.preventDefault();
     confirmar();
   }
 });
-$('#pjJugar').addEventListener('click', () => confirmar());
+$('#pjWrapped').addEventListener('click', abrirWrapped);
 const botonSonido = $('#pjSonido');
 const pintarSonido = () => {
   botonSonido.setAttribute('aria-pressed', String(Sonido.activo));
@@ -1027,7 +1056,7 @@ function contenidoParada(id) {
       <p class="pj-nota">Compara ${grupo} en los mismos meses. Sin ranking por volumen de altas.</p>`;
   }
   return `${head}
-    <p>Bajá a la guarida: el dashboard completo de ${esc(quien() === 'Todo el equipo' ? 'todo el equipo' : actual.label)} con todos los gráficos, los rankings${actual.selectores ? '' : ', el mapa de zonas'} y el resumen del año.</p>
+    <p>Bajá a la guarida: el dashboard completo de ${esc(quien() === 'Todo el equipo' ? 'todo el equipo' : actual.label)} con todos los gráficos${actual.selectores ? '' : ', el mapa de zonas'} y los rankings.</p>
     <a class="pj-boton" href="${esc(actual.dashboard)}">Bajar a la guarida →</a>`;
 }
 

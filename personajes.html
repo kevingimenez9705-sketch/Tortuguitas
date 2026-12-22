@@ -6,9 +6,10 @@
 <title>Elegí tu personaje · Equipo Tortuguitas</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Bungee&family=Orbitron:wght@500;700;900&family=Press+Start+2P&display=swap" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Bungee&family=Orbitron:wght@500;700;900&family=Press+Start+2P&family=Rubik:wght@500;700;900&display=swap" />
 <link rel="stylesheet" href="styles.css?v=20261016b" />
-<link rel="stylesheet" href="personajes.css?v=20261221e" />
+<link rel="stylesheet" href="personajes.css?v=20261222" />
+<link rel="stylesheet" href="wrapped.css?v=20261222" />
 </head>
 <body class="pj">
 <script src="transition.js?v=20261019"></script>
@@ -37,8 +38,12 @@
   <div class="pj-slots" id="pjSlots" role="radiogroup" aria-label="Integrantes del equipo"></div>
 
   <div class="pj-acciones">
-    <button class="pj-jugar" id="pjJugar" type="button">¡Elegir!</button>
-    <p class="pj-tip" id="pjTip">← → para elegir · Enter para jugar</p>
+    <button class="pj-wrapped" id="pjWrapped" type="button">
+      <span class="pj-wrapped-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 2l18 10L4 22z"/></svg></span>
+      <span class="pj-wrapped-texto"><strong id="pjWrappedTitulo"></strong><span id="pjWrappedSub"></span></span>
+      <span class="pj-wrapped-barras" id="pjWrappedBarras" aria-hidden="true"></span>
+    </button>
+    <p class="pj-tip" id="pjTip">← → para elegir · Para jugar, Enter o clic en la ficha</p>
   </div>
 </main>
 
@@ -110,6 +115,7 @@
 <script src="vendor/supabase.umd.js?v=2.117.2"></script>
 <script src="supabase.js?v=20261019"></script>
 <script src="vivo.js?v=20261221b"></script>
-<script type="module" src="personajes.js?v=20261221g"></script>
+<script src="wrapped.js?v=20261222"></script>
+<script type="module" src="personajes.js?v=20261222"></script>
 </body>
 </html>
