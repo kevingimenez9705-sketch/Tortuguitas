@@ -11,7 +11,8 @@
 //   Wrapped.abrir({ key, label, color, tinta, arte, retrato, selectores, comp, retratos, exEquipo, alCerrar })
 window.Wrapped = (() => {
   const YEAR = 2026;
-  const DUR = 7500; // ms por escena
+  const DUR = 7500; // ms por escena (la escena puede traer su propio dur)
+  const POR_COLECTIVO = 45; // personas sentadas por colectivo, para la comparación
   const MES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
   const quieto = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,6 +37,17 @@ window.Wrapped = (() => {
     rafael: ['Auditivo', 'Reservado', 'Paciente'],
     gustavo: ['Visual', 'Carismático', 'Colaborador'],
     albana: ['Auditiva', 'Tranquila', 'Independiente'],
+  };
+
+  // Quién habla en el reconocimiento final y cómo arranca: [nombre, saludo, cierre].
+  const VOCES = {
+    kevin: ['Splinter', 'Equipo, siéntense un momento.', 'Un maestro cuenta los logros de sus alumnos antes que los propios. Kevin, esto también es tuyo. Gracias a todos por el año.'],
+    agustin: ['Donatello', 'Agustín, revisé los números dos veces.', 'Los datos no mienten: dejaste tu marca en este equipo. Gracias por el año.'],
+    agustina: ['Raphael', 'Agustina, no suelo regalar elogios. Hoy sí.', 'Te lo ganaste peleando cada vacante. Gracias por el año.'],
+    rafael: ['Michelangelo', '¡Cowabunga, Rafael! Dejé la pizza para decirte esto.', 'Con vos en la azotea todo es más fácil. ¡Gracias por el año!'],
+    gustavo: ['Leonardo', 'Gustavo, un equipo se sostiene con gente que cumple.', 'Es un honor tenerte de este lado. Gracias por el año.'],
+    albana: ['April', 'Albana, tengo una primicia y sos la protagonista.', 'Esta nota va en tapa. Gracias por el año.'],
+    otros: ['Desde el otro lado', 'Ya no están en la azotea, pero su trabajo quedó.', 'Gracias por el camino recorrido.'],
   };
 
   // Fotos de regionales y zonales: las del Mapa de equipos de El Dojo, por nombre y marca
@@ -114,6 +126,20 @@ window.Wrapped = (() => {
       return [s, pct(suma(f, 'enviados'), suma(f, 'total'))];
     }).sort((a, b) => b[1] - a[1]);
     const cum = set ? cumAnio.filter((r) => set.has(r.selector)) : cumAnio;
+    // Semanas del año (mes + semana de la planilla o de El Dojo): enviados y total de cada una.
+    const ORD = ['Primer', 'Segunda', 'Tercer', 'Cuarta', 'Quinta'];
+    const sem = new Map();
+    cum.forEach((r) => {
+      const n = ORD.findIndex((o) => String(r.semana || '').startsWith(o));
+      if (n < 0 || !r.total) return;
+      const x = sem.get(r.mes + n) || { mes: mesDe(r), env: 0, tot: 0 };
+      x.env += r.enviados; x.tot += r.total;
+      sem.set(r.mes + n, x);
+    });
+    const semanas = [...sem].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([, x]) => ({ mes: x.mes, p: pct(x.env, x.tot) }));
+    // Altas por zona geográfica (zonas.js)
+    const zonas = {};
+    if (window.ZONAS) mias.forEach((r) => { if (r.local) { const z = window.ZONAS.zonaFor(r.local); zonas[z] = (zonas[z] || 0) + 1; } });
     const pos = (lista) => (uno ? lista.findIndex(([n]) => set.has(n)) : -1);
 
     // Se usa la evaluación real; si todavía no está cargada, la autoevaluación.
@@ -133,6 +159,7 @@ window.Wrapped = (() => {
       dem: conDem.length ? demoraProm(conDem) : null, nDem: conDem.length, hist,
       fuera: conDem.filter(tarde).length, nPlazo: conDem.length,
       mesesDem: md.length > 1 ? `de ${md[0]} a ${md[md.length - 1]}` : `de ${md[0]}`,
+      semanas, perfectas: semanas.filter((s) => s.p >= 1).length, zonas,
       aura: AURAS[ctx.key] || null, comp,
     };
   }
@@ -328,7 +355,9 @@ window.Wrapped = (() => {
       if (song) fadeTo(0, 400, () => { if (!on && song) song.pause(); });
       stopSynth();
     }
-    return { start, stop, isOn: () => on };
+    // Voz de la tortuga: un sonidito grave de videojuego por sílaba
+    function blip(f) { if (on && ac) tone(ac.currentTime, f * (0.92 + Math.random() * 0.2), 0.05, 'square', 0.09, ac.destination); }
+    return { start, stop, blip, isOn: () => on };
   })();
 
   // ---------- Escenas ----------
@@ -343,7 +372,56 @@ function pizza(){
   let r='';for(let k=0;k<8;k++){const a=k*Math.PI/4;r+=`<path d="M0 0L${120*Math.sin(a)} ${-120*Math.cos(a)}" stroke="#c98a1a" stroke-width="3"/>`}
   return `<svg class="pizza" viewBox="-130 -130 260 260" aria-hidden="true"><circle r="124" fill="#0b102033" stroke="#fff" stroke-width="3" stroke-dasharray="7 9"/><clipPath id="wzCorte"><path d=""/></clipPath><g clip-path="url(#wzCorte)"><circle r="124" fill="#d08a35"/><circle r="108" fill="#ffd257"/>${r}${pep.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="13" fill="#c92f22"/><circle cx="${x-4}" cy="${y-4}" r="3" fill="#ea6a55"/>`).join('')}</g></svg>`;
 }
-function cortar(p) {
+// Colectivo de línea visto de costado, con la gente en las ventanillas
+  const bus = (k) => `<svg class="bus" style="--d:${k}" viewBox="0 0 64 34" aria-hidden="true"><path d="M3 4h54q4 0 4 5v18H3z" fill="#e23a2b"/><path d="M3 20h58v4H3z" fill="#fff8e8"/>${[7, 18, 29, 40].map((x) => `<path d="M${x} 8h8v9h-8z" fill="#bfe9ff"/><circle cx="${x + 4}" cy="12.5" r="2.3" fill="#0b1020"/><path d="M${x + 1} 17q3-4 6 0z" fill="#0b1020"/>`).join('')}<path d="M51 8h8v10h-8z" fill="#bfe9ff"/><circle cx="16" cy="28" r="4.5" fill="#0b1020"/><circle cx="48" cy="28" r="4.5" fill="#0b1020"/><circle cx="16" cy="28" r="1.8" fill="#fff"/><circle cx="48" cy="28" r="1.8" fill="#fff"/></svg>`;
+  // Mapa de zonas: mismos contornos que el dashboard, más intenso cuantas más altas
+  const EN_MAPA = { norte: [215, 95], oeste: [165, 285], sur: [356, 318], capital: [340, 205] };
+  function mapa(top) {
+    const Z = window.ZONAS, mx = Math.max(...Z.ORDEN.map((z) => d.zonas[z] || 0), 1);
+    const orden = Z.ORDEN.filter((z) => z !== top).concat(Z.ORDEN.includes(top) ? top : []);
+    return `<svg class="mapa e" viewBox="20 0 460 470" aria-hidden="true">${orden.map((z) => `<polygon class="${z === top ? 'top' : ''}" points="${Z.FORMAS[z].join(' ')}" fill="${z === top ? '#ffc52e' : `rgba(120,220,255,${0.14 + 0.5 * (d.zonas[z] || 0) / mx})`}"/>`).join('')}${orden.map((z) => `<text x="${EN_MAPA[z][0]}" y="${EN_MAPA[z][1]}" fill="${z === top ? '#0b1020' : '#fff'}" font-size="${z === 'capital' ? 25 : 38}">${fmt(d.zonas[z] || 0)}</text>`).join('')}</svg>`;
+  }
+  // Lo que se destaca de cada uno sale de sus datos: cumplimiento, rapidez, semanas perfectas o su
+  // mejor mes. Nunca se compara por volumen de altas.
+  function discurso(grupo, mesTop, maxMes) {
+    const v = VOCES[ctx.key] || VOCES.otros;
+    const logro = grupo
+      ? (d.cum != null ? `Cumplieron el ${pc(d.cum)} de lo que les pidieron.` : '')
+      : d.pos === 0 ? `Nadie cumplió más que vos: ${pc(d.cum)} en el año.`
+        : d.posDem === 0 ? `Fuiste quien más rápido cubrió las vacantes ${d.mesesDem}: ${d.dem.toFixed(1).replace('.', ',')} días en promedio.`
+          : d.perfectas > 4 ? `Cerraste ${d.perfectas} semanas al 100%, sin una vacante pendiente.`
+            : `En ${mesTop.toLowerCase()} sumaste ${fmt(maxMes)} ingresos en un solo mes.`;
+    const fuerte = !grupo && d.comp ? `Y se nota en ${d.comp[0].toLowerCase()}: ${String(d.comp[1]).replace('.', ',')} de 10.` : '';
+    return [v[1], `${fmt(d.total)} personas empezaron a trabajar gracias a ${grupo ? 'ustedes' : 'vos'}.`, logro, fuerte, v[2]].filter(Boolean).join(' ');
+  }
+  // La tortuga habla: el texto se escribe letra por letra, con un blip por sílaba si hay sonido.
+  let escribiendo = 0;
+  function hablar() {
+    const caja = q$('.x-voz .texto'), todo = caja.dataset.t, escena = q$('.x-voz');
+    clearTimeout(escribiendo);
+    let k = 0;
+    caja.textContent = '';
+    escena.classList.add('habla');
+    const paso = () => {
+      if (!root || E[i].c !== 'x-voz') return;
+      if (!pausa) {
+        k++;
+        caja.textContent = todo.slice(0, k);
+        if (k % 3 === 0 && /\S/.test(todo[k - 1])) Music.blip(VOZ_HZ[ctx.key] || 150);
+      }
+      if (k < todo.length) escribiendo = setTimeout(paso, /[.:!]/.test(todo[k - 1]) && todo[k] === ' ' ? 380 : 26);
+      else callar();
+    };
+    if (quieto) callar(); else escribiendo = setTimeout(paso, 900);
+  }
+  function callar() {
+    clearTimeout(escribiendo);
+    const caja = q$('.x-voz .texto');
+    caja.textContent = caja.dataset.t;
+    q$('.x-voz').classList.remove('habla');
+  }
+  const VOZ_HZ = { kevin: 105, agustin: 170, agustina: 125, rafael: 210, gustavo: 145, albana: 260 };
+  function cortar(p) {
     const a = Math.min(0.9999, p) * 2 * Math.PI;
     q$('#wzCorte path').setAttribute('d', `M0 0L0 -130A130 130 0 ${a > Math.PI ? 1 : 0} 1 ${130 * Math.sin(a)} ${-130 * Math.cos(a)}Z`);
   }
@@ -361,22 +439,37 @@ function cortar(p) {
   S.push({c:'x-mes',f:'#141b45',p:'#fff1',pts:'meses',tono:q=>q.m===mb?'#ffc52e':'#7f8fe0',h:`<h2 class="e">${MES[mb]} fue ${grupo?'el':'tu'} mes</h2><p class="e" style="--d:1">${fmt(mx)} personas ingresaron en ${MES[mb].toLowerCase()}, el pico del año.</p><div class="ejes e" style="--d:3">${tot.map((n,k)=>`<div><b>${k===mb?fmt(n):''}</b><span>${MES[k].slice(0,3)}</span></div>`).join('')}</div>`});
   S.push({c:'x-marca',f:'#fff8e8',p:'#0b10201a',t:'#0b1020',pts:'marcas',tono:q=>q.s?'#f08a00':'#d3242b',h:`<h2 class="e">${grupo?Quien+' es':'Sos'} ${gana[1]/d.total>.9?'puro':'más'} ${gana[0].split(' ').pop()==='Express'?'Sabores':'Extremas'}</h2><p class="e" style="--d:1">${pc(gana[1]/d.total)} de ${grupo?'las':'tus'} altas fue para ${gana[0]}.</p>
    ${['sabores','extremas'].map((m,k)=>`<div class="pila e" data-k="${k}" style="--d:3"><img src="images/logo-${m}.png" alt=""></div><div class="dato e" data-k="${k}" style="--d:5"><b class="b">${fmt(k?ext:sa)}</b>${k?'Extremas':'Sabores'}</div>`).join('')}`});
+  const nb=Math.floor(d.total/POR_COLECTIVO);
+  if(nb>0)S.push({c:'x-bus',f:'#59b7e8',p:'#fff3',t:'#0b1020',h:`<h2 class="e">${grupo?'Llenaron':'Llenaste'} ${fmt(nb)} ${nb===1?'colectivo':'colectivos'}</h2><p class="e" style="--d:1">Si viajaran todos juntos, a ${POR_COLECTIVO} personas por colectivo.</p><div class="flota" data-n="${nb}">${Array.from({length:nb},(_,k)=>bus(k)).join('')}</div>`});
+  const zs=window.ZONAS?Object.entries(d.zonas).filter(([z])=>z!=='otros').sort((a,b)=>b[1]-a[1]):[],zt=zs.reduce((a,z)=>a+z[1],0)+(d.zonas.otros||0);
+  if(zs.length)S.push({c:'x-mapa',f:'#0f2a4a',p:'#fff1',h:`<div class="dosc">${mapa(zs[0][0])}<div><h2 class="e">${grupo?'Su':'Tu'} territorio: ${ZONAS.NOMBRES[zs[0][0]]}</h2><p class="e" style="--d:1">${pc(zs[0][1]/zt)} de las altas ${zs[0][0]==='capital'?'fue en':'fue en la'} ${ZONAS.NOMBRES[zs[0][0]]}.</p><ul class="zonas">${[...zs,...(d.zonas.otros?[['otros',d.zonas.otros]]:[])].map(([z,n],k)=>`<li class="e" style="--d:${k+2};--v:${n/zs[0][1]>1?1:n/zs[0][1]}"><span>${z==='otros'?'Fuera de zona':ZONAS.NOMBRES[z]}</span><b>${fmt(n)}</b><i></i></li>`).join('')}</ul></div></div>`});
   const mr=R[0]?.[1];
   if(R.length)S.push({c:'x-reg',f:col,t:ctx.tinta,h:`<h2 class="e">${grupo?'Los':'Tus'} regionales del año</h2><p class="e" style="--d:1">Con ${titE(R[0][0])} ${grupo?'se concretaron':'concretaste'} ${fmt(mr)} altas, más que con nadie.</p><div class="podio">${[1,0,2].filter(k=>R[k]).map(k=>`<div class="${k?'':'uno'}" style="--d:${2-k}">${cara(R[k][0],R[k][2])}<div class="paso" style="--h:${[34,24,18][k]}vh"><b class="b">${fmt(R[k][1])}</b>${titE(R[k][0])}</div></div>`).join('')}</div>`});
   if(L.length)S.push({c:'x-local',f:'#1c2f6b',p:'#fff2',h:`<h2 class="e">${grupo?'El':'Tu'} local del año</h2><div class="cuadra"><div class="local e" style="--d:1"><div class="cartel b">${titE(L[0][0])}</div><div class="toldo"></div><div class="vidriera"><img src="${logo(L[0][2],L[0][0])}" alt=""><b class="b">${L[0][1]}</b><span>altas</span></div></div><ol class="otros">${L.slice(1).map((l,k)=>`<li class="e" style="--d:${k+3}"><img src="${logo(l[2],l[0])}" alt="">${titE(l[0])}<b>${l[1]}</b></li>`).join('')}</ol></div>`});
-  if(Z)S.push({c:'x-zonal',f:'#0b1020',h:`<div class="lado a"><div class="cara"><img src="${cara1}" alt="" style="object-position:${ctx.retrato?'50% 25%':'62% 25%'}"></div></div><div class="lado z">${cara(Z[0],Z[2])}</div><div class="nota e" style="--d:4"><h2>${grupo?Quien:esc(nom)} + ${titE(Z[0].split(' ')[0])}</h2><p style="margin:auto">${titE(Z[0])} fue ${grupo?'el zonal del año':'tu zonal del año'}: <b>${fmt(Z[1])} altas</b> trabajando juntos.</p></div>`});
+  if(Z)S.push({c:'x-zonal',f:'#24407e',p:'#fff2',h:`<h2 class="e">${grupo?'La':'Tu'} dupla del año</h2><div class="dupla"><figure class="uno" style="--m:${col}"><div class="cara"><img src="${cara1}" alt="" style="object-position:${ctx.retrato?'50% 30%':'50% 20%'}"></div><figcaption class="b">${grupo?Quien:esc(nom)}</figcaption></figure><span class="mas b">+</span><figure class="dos" style="--m:#ffc52e">${cara(Z[0],Z[2])}<figcaption class="b">${titE(Z[0].split(' ')[0])}</figcaption></figure></div><p class="e" style="--d:5"><b class="b">${fmt(Z[1])}</b> altas trabajando con ${titE(Z[0])}, ${grupo?'el':'tu'} zonal del año.</p>`});
   if(d.dem!=null)S.push({c:'x-dem',f:'#0d5a4c',p:'#fff2',pts:'dias',tono:q=>q.dt?'#ff8a5c':'#ffe9a8',h:`<h2 class="e">${nd(d.dem)} días de demora</h2><p class="e" style="--d:1">Días hábiles promedio entre abrir la vacante y el primer día, en las ${fmt(d.nDem)} altas ${d.mesesDem}. <b style="color:#ffe9a8">${d.nPlazo-d.fuera} en plazo</b> y <b style="color:#ffab8a">${d.fuera} fuera de plazo</b>.</p><div class="ejes dias e" style="--d:3">${d.hist.map((_,k)=>`<div><b></b><span>${k===10?'10+':k}</span></div>`).join('')}</div>`});
   if(d.cum!=null)S.push({c:'x-cum',f:'#d8352a',al:()=>contar(d.cum),h:`<div class="dosc">${pizza()}<div><h2 class="e" style="font-size:clamp(28px,4vw,52px)">${grupo?`Cumplimiento ${de}`:'Tu cumplimiento'}</h2><div class="num e" style="--d:1">${pc(d.cum)}</div><p class="e" style="--d:3">${grupo?Quien+' envió':'Enviaste'} ${fmt(d.env)} de ${fmt(d.tot)} vacantes.</p></div></div>`});
-  const filas=grupo?d.rank.map(([n,v],k)=>`<li class="e" style="--d:${k}"><span>${k+1}</span><div class="cara">${RETRO[n]?`<img src="${RETRO[n]}" alt="">`:n[0]}</div><span>${ex(n)}${esc(n)}</span><span>${pc(v)}</span></li>`)
-   :Array.from({length:d.n},(_,k)=>k===d.pos?`<li class="yo" style="--d:${k}"><span>${k+1}</span><div class="cara"><img src="${cara1}" alt=""></div><span>${esc(nom)}</span><span>${pc(d.cum)}</span></li>`:`<li class="e" style="--d:${k}"><span>${k+1}</span><div class="cara">?</div><span>· · · · ·</span><span></span></li>`);
-  if(grupo?d.rank.length:d.pos>=0)S.push({c:'x-rank',f:'#05070f',p:'#8fdc1f2b',h:`<h2 class="e" style="color:var(--slime)">${grupo?`Ranking ${de}`:d.pos===0?'Primer puesto':'Puesto '+(d.pos+1)}</h2><p>Cumplimiento del año${grupo?'':`, entre ${d.n} selectores${d.posDem>=0?`. En demora: puesto ${d.posDem+1} de ${d.nRD}`:''}`}</p><ol class="tabla">${filas.join('')}</ol>`});
+  if(d.perfectas)S.push({c:'x-sem',f:'#5a2a86',p:'#fff2',h:`<h2 class="e">${d.perfectas} ${d.perfectas===1?'semana perfecta':'semanas perfectas'}</h2><p class="e" style="--d:1">Cada pizza es una semana con el 100% de las vacantes cubiertas${grupo?' entre todos':''}, sobre ${d.semanas.length} semanas del año.</p><div class="pizzas">${MES.map((m,k)=>[m,d.semanas.filter(s=>s.mes===k)]).filter(([,s])=>s.length).map(([m,s],k)=>`<div style="--d:${k}"><div>${s.map(x=>x.p>=1?'<span class="ok">🍕</span>':`<span>${Math.floor(x.p*100)}%</span>`).join('')}</div><b>${m.slice(0,3)}</b></div>`).join('')}</div>`});
+  const filas=grupo?d.rank.map(([n,v],k)=>`<li class="e barra" style="--d:${k};--v:${v}"><span>${k+1}</span><div class="cara">${RETRO[n]?`<img src="${RETRO[n]}" alt="">`:n[0]}</div><span>${ex(n)}${esc(n)}</span><span>${pc(v)}</span></li>`)
+   :Array.from({length:d.n},(_,k)=>k===d.pos?`<li class="yo" style="--d:${k}"><span>${k+1}</span><div class="cara"><img src="${cara1}" alt=""></div><span>${esc(nom)}</span><span>${pc(d.cum)}</span></li>`:`<li class="e" style="--d:${k}"><span>${k+1}</span><i class="luces"></i></li>`);
+  if(grupo?d.rank.length:d.pos>=0)S.push({c:'x-rank',f:'#05070f',p:'#8fdc1f2b',h:`<h2 class="e" style="color:var(--slime)">${grupo?`Ranking ${de}`:d.pos===0?'Primer puesto':'Puesto '+(d.pos+1)}</h2><p>Cumplimiento del año${grupo?'':`, entre ${d.n} selectores${d.posDem>=0?`. En demora: puesto ${d.posDem+1} de ${d.nRD}`:''}`}</p><ol class="tabla${grupo?'':' torre'}">${filas.join('')}</ol>`});
   if(d.aura)S.push({c:'x-aura',f:est[0],h:`<div class="dosc"><div class="halo e" style="--c1:${est[1]};--c2:${est[2]}"><img src="${cara1}" alt=""></div><div class="pal"><p class="e" style="--d:1">Tu aura</p>${d.aura.map((w,k)=>`<h2 class="e" style="--d:${k*2+2}">${w}</h2>`).join('')}${d.comp?`<p class="e" style="--d:9">Tu punto más fuerte: ${esc(d.comp[0].toLowerCase())}, ${d.comp[1]}/10.</p>`:''}</div></div>`});
+  const voz=VOCES[ctx.key]||VOCES.otros,dice=discurso(grupo,MES[mb],mx);
+  S.push({c:'x-voz',f:'#070b18',p:'#fff1',dur:dice.length*26+9500,al:hablar,h:`<div class="quien" style="background-image:${art}"></div><div class="globo e" style="--d:2;--m:${col};--mt:${ctx.tinta}"><strong class="b">${esc(voz[0])}</strong><p><span class="fantasma">${esc(dice)}</span><span class="texto" data-t="${esc(dice)}"></span></p></div>`});
   S.push({c:'x-carta',f:col,fin:1,h:`<div class="carta e" style="--a:${art}"><div class="foto"><h2>${esc(ctx.label)}</h2></div><dl>${[['Altas '+YEAR,fmt(d.total)],['Mejor mes',MES[mb]],...(L.length?[['Local',tit(L[0][0])]]:[]),...(Z?[['Zonal',tit(Z[0])]]:[]),['Marca',gana[0]],...(d.cum!=null?[['Cumplimiento',pc(d.cum)]]:[]),...(d.dem!=null?[['Demora',nd(d.dem)+' días']]:[]),...(d.aura?[['Aura',d.aura[0]]]:[])].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></div><div class="fila e" style="--d:3;justify-content:center"><button class="btn" data-a="otra">Ver de nuevo</button><button class="btn dos" data-a="no">Volver</button></div>`});
   return S;
   }
 
   // ---------- Puntos ----------
+  // Colectivos lo más grandes posible que entren todos
+  function estacionar(){
+  const f=q$('.esc.on .flota');if(!f)return;
+  const n=+f.dataset.n,W=f.clientWidth,H=f.clientHeight;let w=Math.min(W,300);
+  while(w>14){const c=Math.floor(W/w);if(Math.ceil(n/c)*w*.6<=H)break;w*=.97}
+  f.style.setProperty('--w',Math.floor(w)+'px');
+  }
   function colocar(){
+  estacionar();
   const W=cv.clientWidth,H=cv.clientHeight,dpr=Math.min(2,devicePixelRatio||1);cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);
   const s=E[i],n=P.length;visible=!!s.pts;if(!visible)return;
   const mv=W<700,px=Math.max(20,Math.min(90,W*.06));let q=[];
@@ -445,8 +538,8 @@ function dibujar(n){
     dibujar(n);
     if (!pausa && i > 0 && !E[i].fin) {
       t += dt;
-      root.querySelectorAll('.barras i')[i - 1].style.width = Math.min(100, t / DUR * 100) + '%';
-      if (t > DUR) ir(i + 1);
+      root.querySelectorAll('.barras i')[i - 1].style.width = Math.min(100, t / (E[i].dur || DUR) * 100) + '%';
+      if (t > (E[i].dur || DUR)) ir(i + 1);
     }
     raf = requestAnimationFrame(cuadro);
   }
@@ -513,6 +606,8 @@ function dibujar(n){
         return;
       }
       if (performance.now() - baja > 350 || i === 0 || E[i].fin) return;
+      // Primer toque mientras habla: completa el texto; el siguiente avanza.
+      if (q$('.x-voz.on.habla') && e.clientX >= innerWidth * 0.3) { callar(); return; }
       ir(e.clientX < innerWidth * 0.3 ? Math.max(1, i - 1) : i + 1);
     });
     root.addEventListener('pointermove', (e) => { // la carta final se inclina con el mouse
