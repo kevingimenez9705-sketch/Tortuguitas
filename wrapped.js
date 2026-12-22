@@ -154,7 +154,7 @@ window.Wrapped = (() => {
       locales: top(mias, (r) => r.local, 5),
       zonal: top(mias, (r) => nombreDojo(r.zonal), 1)[0] || null,
       cum: cum.length ? pct(suma(cum, 'enviados'), suma(cum, 'total')) : null, env: suma(cum, 'enviados'), tot: suma(cum, 'total'),
-      pos: pos(rankCum), n: rankCum.length, posDem: pos(rankDem), nRD: rankDem.length,
+      pos: pos(rankCum), n: rankCum.length, orden: rankCum.map(([n]) => n), posDem: pos(rankDem), nRD: rankDem.length,
       rank: (set ? rankCum.filter(([n]) => set.has(n)) : rankCum).slice(0, 8),
       dem: conDem.length ? demoraProm(conDem) : null, nDem: conDem.length, hist,
       fuera: conDem.filter(tarde).length, nPlazo: conDem.length,
@@ -428,7 +428,8 @@ function pizza(){
   function escenas() {
   const team=!ctx.selectores,grupo=team||ctx.selectores.length>1,Quien=team?'El equipo':'El grupo',de=team?'del equipo':'del grupo';
   const nom=ctx.label.split(' ')[0],art=`url('${esc(encodeURI(ctx.arte))}')`,cara1=esc(encodeURI(ctx.retrato||ctx.arte)),RETRO=ctx.retratos||{},col=ctx.color;
-  const ex=n=>ctx.exEquipo&&ctx.exEquipo.has(n)?'🪦 ':'';
+  // Retrato del juego; una tumba para quien ya no está en el equipo
+  const ficha=n=>ctx.exEquipo&&ctx.exEquipo.has(n)?'<div class="cara tumba" role="img" aria-label="Ya no está en el equipo">🪦</div>':`<div class="cara">${RETRO[n]?`<img src="${RETRO[n]}" alt="">`:esc(n[0])}</div>`;
   const tot=d.meses.map(sum),mx=Math.max(...tot),mb=tot.indexOf(mx),sa=d.meses.reduce((a,m)=>a+m[0],0),ext=d.total-sa;
   const gana=sa>=ext?['Sabores Express',sa]:['Hamburguesas Extremas',ext],R=d.regionales,L=d.locales,Z=d.zonal;
   const est=!d.aura?[]:/^audit/i.test(d.aura[0])?['#0f9e86','#8fdc1f','#ffc52e']:/^kinest/i.test(d.aura[0])?['#d63a7a','#ffc52e','#ff7a3c']:['#3546d8','#59d3ff','#fff'];
@@ -450,9 +451,9 @@ function pizza(){
   if(d.dem!=null)S.push({c:'x-dem',f:'#0d5a4c',p:'#fff2',pts:'dias',tono:q=>q.dt?'#ff8a5c':'#ffe9a8',h:`<h2 class="e">${nd(d.dem)} días de demora</h2><p class="e" style="--d:1">Días hábiles promedio entre abrir la vacante y el primer día, en las ${fmt(d.nDem)} altas ${d.mesesDem}. <b style="color:#ffe9a8">${d.nPlazo-d.fuera} en plazo</b> y <b style="color:#ffab8a">${d.fuera} fuera de plazo</b>.</p><div class="ejes dias e" style="--d:3">${d.hist.map((_,k)=>`<div><b></b><span>${k===10?'10+':k}</span></div>`).join('')}</div>`});
   if(d.cum!=null)S.push({c:'x-cum',f:'#d8352a',al:()=>contar(d.cum),h:`<div class="dosc">${pizza()}<div><h2 class="e" style="font-size:clamp(28px,4vw,52px)">${grupo?`Cumplimiento ${de}`:'Tu cumplimiento'}</h2><div class="num e" style="--d:1">${pc(d.cum)}</div><p class="e" style="--d:3">${grupo?Quien+' envió':'Enviaste'} ${fmt(d.env)} de ${fmt(d.tot)} vacantes.</p></div></div>`});
   if(d.perfectas)S.push({c:'x-sem',f:'#5a2a86',p:'#fff2',h:`<h2 class="e">${d.perfectas} ${d.perfectas===1?'semana perfecta':'semanas perfectas'}</h2><p class="e" style="--d:1">Cada pizza es una semana con el 100% de las vacantes cubiertas${grupo?' entre todos':''}, sobre ${d.semanas.length} semanas del año.</p><div class="pizzas">${MES.map((m,k)=>[m,d.semanas.filter(s=>s.mes===k)]).filter(([,s])=>s.length).map(([m,s],k)=>`<div style="--d:${k}"><div>${s.map(x=>x.p>=1?'<span class="ok">🍕</span>':`<span>${Math.floor(x.p*100)}%</span>`).join('')}</div><b>${m.slice(0,3)}</b></div>`).join('')}</div>`});
-  const filas=grupo?d.rank.map(([n,v],k)=>`<li class="e" style="--d:${k}"><span>${k+1}</span><div class="cara">${RETRO[n]?`<img src="${RETRO[n]}" alt="">`:n[0]}</div><span>${ex(n)}${esc(n)}</span><span>${pc(v)}</span></li>`)
-   :Array.from({length:d.n},(_,k)=>k===d.pos?`<li class="yo" style="--d:${k}"><span>${k+1}</span><div class="cara"><img src="${cara1}" alt=""></div><span>${esc(nom)}</span><span>${pc(d.cum)}</span></li>`:`<li class="e" style="--d:${k}"><span>${k+1}</span><i class="luces"></i></li>`);
-  if(grupo?d.rank.length:d.pos>=0)S.push({c:'x-rank',f:'#05070f',p:'#8fdc1f2b',h:`<h2 class="e" style="color:var(--slime)">${grupo?`Ranking ${de}`:d.pos===0?'Primer puesto':'Puesto '+(d.pos+1)}</h2><p>Cumplimiento del año${grupo?'':`, entre ${d.n} selectores${d.posDem>=0?`. En demora: puesto ${d.posDem+1} de ${d.nRD}`:''}`}</p><ol class="tabla${grupo?'':' torre'}">${filas.join('')}</ol>`});
+  const filas=grupo?d.rank.map(([n,v],k)=>`<li class="e" style="--d:${k}"><span>${k+1}</span>${ficha(n)}<span>${esc(n)}</span><span>${pc(v)}</span></li>`)
+   :Array.from({length:d.n},(_,k)=>k===d.pos?`<li class="yo" style="--d:${k}"><span>${k+1}</span><div class="cara"><img src="${cara1}" alt=""></div><span>${esc(nom)}</span><span>${pc(d.cum)}</span></li>`:`<li class="e" style="--d:${k}"><span>${k+1}</span>${ficha(d.orden[k])}<span>· · · · ·</span><span></span></li>`);
+  if(grupo?d.rank.length:d.pos>=0)S.push({c:'x-rank',f:'#05070f',p:'#8fdc1f2b',h:`<h2 class="e" style="color:var(--slime)">${grupo?`Ranking ${de}`:d.pos===0?'Primer puesto':'Puesto '+(d.pos+1)}</h2><p>Cumplimiento del año${grupo?'':`, entre ${d.n} selectores${d.posDem>=0?`. En demora: puesto ${d.posDem+1} de ${d.nRD}`:''}`}</p><ol class="tabla">${filas.join('')}</ol>`});
   if(d.aura)S.push({c:'x-aura',f:est[0],h:`<div class="dosc"><div class="halo e" style="--c1:${est[1]};--c2:${est[2]}"><img src="${cara1}" alt=""></div><div class="pal"><p class="e" style="--d:1">Tu aura</p>${d.aura.map((w,k)=>`<h2 class="e" style="--d:${k*2+2}">${w}</h2>`).join('')}${d.comp?`<p class="e" style="--d:9">Tu punto más fuerte: ${esc(d.comp[0].toLowerCase())}, ${d.comp[1]}/10.</p>`:''}</div></div>`});
   const voz=VOCES[ctx.key]||VOCES.otros,dice=discurso(grupo,MES[mb],mx);
   S.push({c:'x-voz',f:'#070b18',p:'#fff1',dur:dice.length*26+9500,al:hablar,h:`<div class="quien" style="background-image:${art}"></div><div class="globo e" style="--d:2;--m:${col};--mt:${ctx.tinta}"><strong class="b">${esc(voz[0])}</strong><p><span class="fantasma">${esc(dice)}</span><span class="texto" data-t="${esc(dice)}"></span></p></div>`});
