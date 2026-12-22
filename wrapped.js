@@ -106,6 +106,15 @@ window.Wrapped = (() => {
       .map((y) => ({ y, total: window.ALTAS_DATA.altas.filter((r) => r.mes.startsWith(y + '-')).length }))
       .filter((a) => a.total);
   }
+  // Mejora de un selector: cumplimiento de julio a septiembre contra octubre en adelante.
+  // Da null si le falta uno de los dos períodos o si no mejoró: en ese caso no hay escena.
+  function mejoraDe(cum) {
+    const [a, b] = [[6, 8], [9, 11]].map(([de, a]) => {
+      const f = cum.filter((r) => mesDe(r) >= de && mesDe(r) <= a), env = suma(f, 'enviados'), tot = suma(f, 'total');
+      return { env, tot, p: tot ? pct(env, tot) : null };
+    });
+    return a.p != null && b.p != null && b.p > a.p ? [a, b] : null;
+  }
   function calcular(ctx) {
     const D = window.ALTAS_DATA;
     const set = ctx.selectores ? new Set(ctx.selectores) : null;
@@ -171,6 +180,7 @@ window.Wrapped = (() => {
       // Cumplimiento por mes [enviados, vacantes] y altas de cada apertura ("APER X"), solo para el equipo
       cumMes: set ? [] : MES.map((_, m) => { const f = cum.filter((r) => mesDe(r) === m); return [suma(f, 'enviados'), suma(f, 'total')]; }),
       aperturas: set ? [] : top(mias.filter((r) => /^APER(TURA)?\s/i.test(r.local || '')), (r) => r.local.replace(/^APER(TURA)?\s+/i, ''), 12),
+      mejora: uno ? mejoraDe(cum) : null,
       semanas, perfectas: semanas.filter((s) => s.p >= 1).length, zonas,
       aura: AURAS[ctx.key] || null, comp,
     };
@@ -481,6 +491,10 @@ function pizza(){
    const falta=(a,b)=>d.cumMes.slice(a,b).reduce((s,[e,v])=>s+v-e,0),f0=falta(0,3),f1=falta(9,12);
    const piso=Math.min(...cm.map(x=>x.p))-.12,X=k=>(k+.5)/12*100,Y=p=>(1-(p-piso)/(1-piso))*100,pts=cm.map(x=>`${X(x.k)},${Y(x.p)}`);
    S.push({c:'x-rem',f:'#0c1a14',p:'#8fdc1f1f',h:`<h2 class="e">La remontada</h2><p class="e" style="--d:1">${f0>f1&&f1>0?`Cumplimiento mes a mes: de ${fmt(f0)} vacantes sin cubrir entre enero y marzo a solo ${fmt(f1)} desde octubre.`:'El cumplimiento del equipo, mes a mes.'}</p><div class="curva"><div class="lienzo"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline pathLength="1" points="${pts.join(' ')}"/></svg>${cm.map((x,k)=>`<i style="left:${X(x.k)}%;top:${Y(x.p)}%;--d:${k}"></i>`).join('')}<b class="b ini" style="left:${X(c0.k)}%;top:${Y(c0.p)}%">${pc(c0.p)}</b><div class="meta" style="left:${X(c1.k)}%;top:${Y(c1.p)}%"><b class="b">${pc(c1.p)}</b><img src="${cara1}" alt=""></div></div><div class="pie">${MES.map(m=>`<span>${m.slice(0,3)}</span>`).join('')}</div></div>`});
+  }
+  if(d.mejora){
+   const [a,b]=d.mejora,q=x=>pc(x).replace(',0%','%');
+   S.push({c:'x-mej',f:'#0c3a2a',p:'#8fdc1f1f',h:`<h2 class="e">Tu remontada</h2><p class="e" style="--d:1">Subiste ${nd((Math.round(b.p*1000)-Math.round(a.p*1000))/10)} puntos de cumplimiento en el último tramo del año.</p><div class="anios">${[[a,'Jul a sep'],[b,'Desde oct']].map(([x,l],k)=>`<div class="anio${k?' hoy':''}" style="--d:${k*2}">${k?`<img src="${cara1}" alt="">`:''}<b class="b">${q(x.p)}</b><div class="col" style="--h:${x.p/b.p}"><strong class="b">${fmt(x.env)} de ${fmt(x.tot)}</strong><small>vacantes cubiertas</small></div><span class="b">${l}</span></div>`).join('')}</div>`});
   }
   if(d.perfectas)S.push({c:'x-sem',f:'#5a2a86',p:'#fff2',h:`<h2 class="e">${d.perfectas} ${d.perfectas===1?'semana perfecta':'semanas perfectas'}</h2><p class="e" style="--d:1">Cada pizza es una semana con el 100% de las vacantes cubiertas${grupo?' entre todos':''}, sobre ${d.semanas.length} semanas del año.</p><div class="pizzas">${MES.map((m,k)=>[m,d.semanas.filter(s=>s.mes===k)]).filter(([,s])=>s.length).map(([m,s],k)=>`<div style="--d:${k}"><div>${s.map(x=>x.p>=1?'<span class="ok">🍕</span>':`<span>${Math.floor(x.p*100)}%</span>`).join('')}</div><b>${m.slice(0,3)}</b></div>`).join('')}</div>`});
   const filas=grupo?d.rank.map(([n,v],k)=>`<li class="e" style="--d:${k}"><span>${k+1}</span>${ficha(n)}<span>${esc(n)}</span><span>${pc(v)}</span></li>`)
