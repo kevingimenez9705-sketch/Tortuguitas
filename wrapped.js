@@ -363,7 +363,7 @@ window.Wrapped = (() => {
   // ---------- Escenas ----------
   // Cada escena: c (clase), f (fondo), t (color del texto), p (trama), pts (forma que arman los
   // puntos), tono (color de cada punto), h (html). .e + --d: entrada escalonada.
-  let root = null, d = null, ctx = null, E = [], i = 0, t = 0, pausa = false, ult = 0, raf = 0, rz = 0, baja = 0;
+  let root = null, d = null, ctx = null, E = [], i = 0, t = 0, pausa = false, fija = false, sonaba = false, ult = 0, raf = 0, rz = 0, baja = 0;
   let P = [], lado = 6, desde = 0, visible = false, cv = null, cx = null;
   const q$ = (s) => root.querySelector(s);
 
@@ -404,7 +404,7 @@ function pizza(){
     escena.classList.add('habla');
     const paso = () => {
       if (!root || E[i].c !== 'x-voz') return;
-      if (!pausa) {
+      if (!pausa && !fija) {
         k++;
         caja.textContent = todo.slice(0, k);
         if (k % 3 === 0 && /\S/.test(todo[k - 1])) Music.blip(VOZ_HZ[ctx.key] || 150);
@@ -450,7 +450,7 @@ function pizza(){
   if(d.dem!=null)S.push({c:'x-dem',f:'#0d5a4c',p:'#fff2',pts:'dias',tono:q=>q.dt?'#ff8a5c':'#ffe9a8',h:`<h2 class="e">${nd(d.dem)} días de demora</h2><p class="e" style="--d:1">Días hábiles promedio entre abrir la vacante y el primer día, en las ${fmt(d.nDem)} altas ${d.mesesDem}. <b style="color:#ffe9a8">${d.nPlazo-d.fuera} en plazo</b> y <b style="color:#ffab8a">${d.fuera} fuera de plazo</b>.</p><div class="ejes dias e" style="--d:3">${d.hist.map((_,k)=>`<div><b></b><span>${k===10?'10+':k}</span></div>`).join('')}</div>`});
   if(d.cum!=null)S.push({c:'x-cum',f:'#d8352a',al:()=>contar(d.cum),h:`<div class="dosc">${pizza()}<div><h2 class="e" style="font-size:clamp(28px,4vw,52px)">${grupo?`Cumplimiento ${de}`:'Tu cumplimiento'}</h2><div class="num e" style="--d:1">${pc(d.cum)}</div><p class="e" style="--d:3">${grupo?Quien+' envió':'Enviaste'} ${fmt(d.env)} de ${fmt(d.tot)} vacantes.</p></div></div>`});
   if(d.perfectas)S.push({c:'x-sem',f:'#5a2a86',p:'#fff2',h:`<h2 class="e">${d.perfectas} ${d.perfectas===1?'semana perfecta':'semanas perfectas'}</h2><p class="e" style="--d:1">Cada pizza es una semana con el 100% de las vacantes cubiertas${grupo?' entre todos':''}, sobre ${d.semanas.length} semanas del año.</p><div class="pizzas">${MES.map((m,k)=>[m,d.semanas.filter(s=>s.mes===k)]).filter(([,s])=>s.length).map(([m,s],k)=>`<div style="--d:${k}"><div>${s.map(x=>x.p>=1?'<span class="ok">🍕</span>':`<span>${Math.floor(x.p*100)}%</span>`).join('')}</div><b>${m.slice(0,3)}</b></div>`).join('')}</div>`});
-  const filas=grupo?d.rank.map(([n,v],k)=>`<li class="e barra" style="--d:${k};--v:${v}"><span>${k+1}</span><div class="cara">${RETRO[n]?`<img src="${RETRO[n]}" alt="">`:n[0]}</div><span>${ex(n)}${esc(n)}</span><span>${pc(v)}</span></li>`)
+  const filas=grupo?d.rank.map(([n,v],k)=>`<li class="e" style="--d:${k}"><span>${k+1}</span><div class="cara">${RETRO[n]?`<img src="${RETRO[n]}" alt="">`:n[0]}</div><span>${ex(n)}${esc(n)}</span><span>${pc(v)}</span></li>`)
    :Array.from({length:d.n},(_,k)=>k===d.pos?`<li class="yo" style="--d:${k}"><span>${k+1}</span><div class="cara"><img src="${cara1}" alt=""></div><span>${esc(nom)}</span><span>${pc(d.cum)}</span></li>`:`<li class="e" style="--d:${k}"><span>${k+1}</span><i class="luces"></i></li>`);
   if(grupo?d.rank.length:d.pos>=0)S.push({c:'x-rank',f:'#05070f',p:'#8fdc1f2b',h:`<h2 class="e" style="color:var(--slime)">${grupo?`Ranking ${de}`:d.pos===0?'Primer puesto':'Puesto '+(d.pos+1)}</h2><p>Cumplimiento del año${grupo?'':`, entre ${d.n} selectores${d.posDem>=0?`. En demora: puesto ${d.posDem+1} de ${d.nRD}`:''}`}</p><ol class="tabla${grupo?'':' torre'}">${filas.join('')}</ol>`});
   if(d.aura)S.push({c:'x-aura',f:est[0],h:`<div class="dosc"><div class="halo e" style="--c1:${est[1]};--c2:${est[2]}"><img src="${cara1}" alt=""></div><div class="pal"><p class="e" style="--d:1">Tu aura</p>${d.aura.map((w,k)=>`<h2 class="e" style="--d:${k*2+2}">${w}</h2>`).join('')}${d.comp?`<p class="e" style="--d:9">Tu punto más fuerte: ${esc(d.comp[0].toLowerCase())}, ${d.comp[1]}/10.</p>`:''}</div></div>`});
@@ -589,6 +589,7 @@ function dibujar(n){
     root.querySelectorAll('.esc').forEach((e, j) => e.classList.toggle('on', j === k));
     i = k; t = 0;
     root.classList.toggle('tapa', k === 0);
+    root.classList.toggle('final', !!E[k].fin);
     root.querySelectorAll('.barras i').forEach((b, j) => { b.style.width = j < k - 1 || (j === k - 1 && E[k].fin) ? '100%' : '0'; });
     colocar();
     if (E[k].al) E[k].al();
@@ -598,7 +599,7 @@ function dibujar(n){
     const dt = Math.min(100, n - ult);
     ult = n;
     dibujar(n);
-    if (!pausa && i > 0 && !E[i].fin) {
+    if (!pausa && !fija && i > 0 && !E[i].fin) {
       t += dt;
       root.querySelectorAll('.barras i')[i - 1].style.width = Math.min(100, t / (E[i].dur || DUR) * 100) + '%';
       if (t > (E[i].dur || DUR)) ir(i + 1);
@@ -612,13 +613,24 @@ function dibujar(n){
     b.setAttribute('aria-label', on ? 'Silenciar música' : 'Activar música');
     b.querySelector('.onda').setAttribute('d', on ? 'M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13' : 'M16 9l6 6M22 9l-6 6');
   }
+  // Pausa del botón o la barra espaciadora: queda fija hasta reanudar, aunque se cambie de escena.
+  // (pausa, en cambio, es la de mantener apretado.) Detiene también la música, que sigue al reanudar.
+  function pausar(si) {
+    if (si && !fija) { sonaba = Music.isOn(); if (sonaba) sonido(false); }
+    if (!si && fija && sonaba) { sonaba = false; sonido(true); }
+    fija = si;
+    const b = q$('.pau');
+    b.setAttribute('aria-label', si ? 'Reanudar' : 'Pausar');
+    b.querySelector('path').setAttribute('d', si ? 'M7 4l13 8-13 8z' : 'M8 5v14M16 5v14');
+    root.classList.toggle('quieta', si);
+  }
   function tecla(e) {
     // La pantalla de atrás también escucha las flechas y Enter: con el Wrapped abierto no le llegan.
     e.stopImmediatePropagation();
     if (e.key === 'Escape') cerrar();
     else if (i && e.key === 'ArrowRight') ir(i + 1);
     else if (i && e.key === 'ArrowLeft') ir(Math.max(1, i - 1));
-    else if (i && e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); pausa = !pausa; }
+    else if (i && e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); pausar(!fija); }
   }
   const soltar = () => { pausa = false; };
   const medir = () => { clearTimeout(rz); rz = setTimeout(() => { if (root) colocar(); }, 150); };
@@ -641,6 +653,7 @@ function dibujar(n){
       ${E.map((s) => `<article class="esc ${s.c}" style="--t:${s.t || '#fff'}">${s.h}</article>`).join('')}
       <div class="barras" aria-hidden="true">${E.slice(1).map(() => '<span><i></i></span>').join('')}</div>
       <div class="ctrl">
+        <button type="button" class="pau"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></button>
         <button type="button" class="son"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path class="onda"/></svg></button>
         <button type="button" data-a="no" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
       </div>`;
@@ -662,10 +675,11 @@ function dibujar(n){
     root.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (b) {
-        if (b.classList.contains('son')) sonido(!Music.isOn());
+        if (b.classList.contains('pau')) pausar(!fija);
+        else if (b.classList.contains('son')) { sonaba = false; sonido(!Music.isOn()); }
         else if (b.dataset.a === 'ver') { sonido(true); ir(1); }
         else if (b.dataset.a === 'bajar') bajar(b);
-        else if (b.dataset.a === 'otra') ir(1);
+        else if (b.dataset.a === 'otra') { pausar(false); ir(1); }
         else cerrar();
         return;
       }
@@ -689,7 +703,9 @@ function dibujar(n){
     document.fonts?.load('40px Bungee', '0123456789'); // el número de altas se dibuja con esta letra
 
     i = 0; pausa = false; ult = performance.now();
+    fija = false; sonaba = false;
     sonido(false);
+    pausar(false);
     ir(0);
     void root.offsetWidth;
     root.classList.add('abierto');
