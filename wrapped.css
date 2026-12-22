@@ -31,7 +31,9 @@ body.wz-abierto{overflow:hidden}
 .wz .ctrl{position:absolute;z-index:8;top:28px;right:16px;display:flex;gap:8px}
 .wz .ctrl button{width:44px;height:44px;border-radius:50%;background:#0b1020cc;display:grid;place-items:center}
 .wz .ctrl svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.wz.tapa .barras{display:none}
+.wz.tapa .barras,.wz.tapa .pau,.wz.final .pau{display:none}
+.wz.quieta .pau{background:#fff;box-shadow:0 0 0 3px var(--noche)}.wz.quieta .pau svg{stroke:var(--noche);fill:var(--noche)}
+.wz.quieta .mapa .top,.wz.quieta .halo::before,.wz.quieta .habla .quien{animation-play-state:paused}
 .wz .btn{padding:16px 26px;border-radius:14px;background:var(--queso);color:var(--noche);font-family:Bungee;font-size:18px;box-shadow:0 6px 0 #a87500}
 .wz .btn:active{transform:translateY(5px);box-shadow:0 1px 0 #a87500}
 .wz .btn.dos{background:var(--noche);color:#fff;box-shadow:0 0 0 2px #fff8 inset}
@@ -118,7 +120,6 @@ body.wz-abierto{overflow:hidden}
 .wz .tabla .cara{width:min(44px,6.4vh);aspect-ratio:1;border-radius:8px;font-size:16px;background:#26305c}
 .wz .tabla .yo{background:var(--slime);color:var(--noche);border-radius:12px;font-size:1.25em;padding-block:.35em}
 .wz .esc.on .tabla .yo{animation:wz-entra .5s calc(.35s + var(--d)*.14s) both,wz-late 1s 1.8s steps(1) 4}@keyframes wz-late{50%{background:var(--queso)}}
-.wz .tabla .barra{background:linear-gradient(90deg,#8fdc1f3d calc(var(--v)*100%),transparent 0);border-radius:10px;margin-bottom:4px;color:#dfe6ff}
 /* torre: cada puesto es un piso y arriba está la azotea; los demás no se nombran */
 .wz .torre{width:min(560px,100%);border:6px solid #2b3358;border-bottom:0;background:#141a33;position:relative;margin-top:26px}
 .wz .torre::before{content:"";position:absolute;left:62%;bottom:100%;width:64px;height:30px;background:#2b3358;border-radius:8px 8px 0 0;box-shadow:-190px 14px 0 -8px #2b3358}
