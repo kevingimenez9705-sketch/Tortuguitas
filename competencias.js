@@ -1,5 +1,5 @@
-// competencias.js — datos de "Perfil de competencias" (radar autoevaluación
-// vs. evaluación real) por integrante. Cada entrada de COMPETENCIAS_DATA usa
+// competencias.js — datos de "Perfil de competencias" por integrante. En
+// pantalla se muestra solo el promedio de sus evaluaciones (COMPETENCIAS_PROMEDIO). Cada entrada de COMPETENCIAS_DATA usa
 // la misma key que MEMBER_MAP en app.js (?miembro=agustina, ?miembro=rafael,
 // etc.), y 'kevin' para el panel sin filtrar (dashboard.html sin ?miembro=).
 // Si un integrante no tiene entrada acá (p. ej. "otros"), la sección de
@@ -24,13 +24,14 @@ window.COMPETENCIAS_CATEGORIAS = [
   { key: 'creatividad', label: 'Creatividad', genero: 'f' },
 ];
 
+// Tres evaluaciones por persona: autoevaluacion, real y tercera (dic 2026).
+// A quien le falte "tercera" se le promedian las dos que tiene.
 window.COMPETENCIAS_DATA = {
   agustin: {
     nombre: 'Agustín Márquez',
-    // "Uno mismo": autoevaluación.
     autoevaluacion: [9, 9, 8, 9, 9, 9, 10, 8, 9, 10],
-    // "Real": vista externa/evaluación real.
     real: [8, 7.5, 8.5, 7.5, 7, 7.5, 9, 8, 7.5, 8],
+    tercera: [8, 8, 7, 10, 7, 7, 10, 9, 9, 10],
   },
   agustina: {
     nombre: 'Agustina Castillo',
@@ -41,11 +42,13 @@ window.COMPETENCIAS_DATA = {
     nombre: 'Rafael Barberi',
     autoevaluacion: [7.5, 6.5, 8.5, 9, 5, 7, 8, 9, 7, 6.5],
     real: [8.5, 7.5, 8.5, 9, 6, 7.5, 7, 8.5, 8, 6.5],
+    tercera: [8, 8, 9, 10, 7, 8, 7, 7, 8, 8],
   },
   gustavo: {
     nombre: 'Gustavo Sotelo',
     autoevaluacion: [9, 8, 8.5, 9, 8.5, 8, 8, 9, 8, 8],
     real: [9, 9, 7, 10, 8, 8, 6, 7, 8, 7],
+    tercera: [9, 8, 7, 9, 7, 7, 8, 8, 8, 8],
   },
   albana: {
     nombre: 'Albana Pais',
@@ -57,4 +60,13 @@ window.COMPETENCIAS_DATA = {
     autoevaluacion: [8.5, 8.5, 9, 8, 9.5, 9, 7, 7.5, 9, 6.5],
     real: [8, 9, 9, 8, 9, 9, 8, 9, 9, 7],
   },
+};
+
+// Promedio de cada competencia, con un decimal, en el orden de COMPETENCIAS_CATEGORIAS.
+// Es lo único que muestran el dashboard, la ficha del personaje y el Wrapped.
+window.COMPETENCIAS_PROMEDIO = (key) => {
+  const c = window.COMPETENCIAS_DATA[key];
+  if (!c) return null;
+  const evs = [c.autoevaluacion, c.real, c.tercera].filter(Boolean);
+  return window.COMPETENCIAS_CATEGORIAS.map((_, i) => Math.round(evs.reduce((a, e) => a + e[i], 0) / evs.length * 10) / 10);
 };

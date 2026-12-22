@@ -341,10 +341,8 @@ const Charts = (() => {
     });
   }
 
-  // Radar (spider) chart — usado para el "Perfil de competencias" (autoevaluación
-  // vs. evaluación real superpuestas). datasets: [{ label, data, color, dashed, hidden }]
-  // Se monta siempre de inmediato: app.js usa la instancia para el botón
-  // "Ver evaluación real".
+  // Radar (spider) chart — usado para el "Perfil de competencias" (promedio). datasets: [{ label, data, color, dashed, hidden }]
+  // Se monta siempre de inmediato.
   function radar(id, labels, datasets, opts = {}) {
     return mount(id, {
       type: 'radar',

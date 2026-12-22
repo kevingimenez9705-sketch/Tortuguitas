@@ -84,82 +84,20 @@
     }
   })();
 
-  // ---------- Perfil de competencias (radar autoevaluación vs. real) ----------
-  // Arma el resumen narrativo siguiendo los números puntuales de cada
-  // persona (no una plantilla fija): de dónde sale su fortaleza, si se
-  // sostiene puertas afuera, si el punto más flojo es en realidad más fuerte
-  // de lo que cree, y si hay alguna competencia con una distancia notable
-  // que valga la pena nombrar aparte. round1 se declara más abajo en este
-  // mismo archivo (function, así que queda "hoisteada" y disponible acá).
-  function buildResumenCompetencias(nombreCorto, cats, self, real, topI, weakI) {
-    const labels = cats.map(c => c.label);
-    const pronombre = (i) => cats[i].genero === 'm' ? 'lo' : 'la';
-    const parejo = (i) => cats[i].genero === 'm' ? 'parejo' : 'pareja';
-    const sentences = [];
-    const spread = round1(Math.max(...self) - Math.min(...self));
-    const perfilTxt = spread <= 2.5
-      ? 'presenta un perfil bastante parejo entre sus diez competencias evaluadas'
-      : 'presenta un perfil con matices bien marcados entre sus diez competencias evaluadas';
-    sentences.push(
-      `${nombreCorto} ${perfilTxt}, con ${labels[topI].toLowerCase()} como su fortaleza más marcada (${self[topI]}/10) y ${labels[weakI].toLowerCase()} como la competencia con más margen para seguir creciendo (${self[weakI]}/10).`
-    );
-
-    if (!real) {
-      sentences.push('Todavía no hay una evaluación real cargada para comparar, así que este resumen se basa únicamente en su autoevaluación.');
-      return sentences.join(' ');
-    }
-
-    const gaps = self.map((v, i) => round1(v - real[i])); // >0: se autoevalúa más alto que la mirada externa
-    let maxGapI = 0, minGapI = 0;
-    gaps.forEach((g, i) => {
-      if (g > gaps[maxGapI]) maxGapI = i;
-      if (g < gaps[minGapI]) minGapI = i;
-    });
-    const avgGap = round1(gaps.reduce((a, b) => a + b, 0) / gaps.length);
-
-    // ¿La fortaleza que más destaca se sostiene puertas afuera, o es ahí
-    // donde más se abre la distancia con la mirada externa?
-    if (gaps[topI] >= 2) {
-      sentences.push(
-        `Vale la pena nombrarlo: es justo en ${labels[topI].toLowerCase()} donde más se abre la distancia con la mirada externa (${real[topI]}/10 contra ${self[topI]}/10) — más que una debilidad, una buena oportunidad para confirmar puertas afuera lo que ya sabe que puede dar.`
-      );
-    } else if (gaps[topI] <= 0.5) {
-      sentences.push(
-        `Y no es solo autopercepción: la evaluación externa también ubica a ${labels[topI].toLowerCase()} entre lo más sólido (${real[topI]}/10), así que es un rasgo bien afianzado.`
-      );
-    }
-
-    // ¿El punto más flojo en la autoevaluación en realidad se ve igual o
-    // mejor desde afuera? Es una forma de nombrar la debilidad sin que
-    // suene tan dura.
-    if (gaps[weakI] <= 0) {
-      sentences.push(
-        `En ${labels[weakI].toLowerCase()} —lo que menos destaca en su propia mirada— la evaluación externa ${pronombre(weakI)} ubica ${parejo(weakI)} o incluso mejor (${real[weakI]}/10), así que probablemente no sea un punto tan flojo como parece.`
-      );
-    }
-
-    // Mayor distancia puntual en el resto del perfil (si no fue mencionada ya).
-    if (maxGapI !== topI && gaps[maxGapI] >= 2) {
-      sentences.push(
-        `También aparece una distancia a tener en cuenta en ${labels[maxGapI].toLowerCase()}: ${self[maxGapI]}/10 en su autoevaluación contra ${real[maxGapI]}/10 en la mirada externa.`
-      );
-    }
-
-    // Cierre con la brecha general del perfil completo.
-    if (avgGap > 1.2) {
-      sentences.push(
-        `En conjunto, la autoevaluación resulta más generosa que la mirada externa en casi todas las competencias —unos ${avgGap} puntos de diferencia en promedio—, algo para tener presente sin que le reste mérito a las fortalezas reales de fondo.`
-      );
-    } else if (avgGap < -0.3) {
-      sentences.push(
-        'En conjunto, la evaluación externa puntúa incluso por encima de la propia autopercepción, lo que habla más de una mirada autocrítica que de una limitación real.'
-      );
-    } else {
-      sentences.push(
-        'En conjunto, la autopercepción y la evaluación externa están bastante alineadas, sin diferencias relevantes entre ambas.'
-      );
-    }
-    return sentences.join(' ');
+  // ---------- Perfil de competencias (radar con el promedio) ----------
+  const conComa = (n) => String(n).replace('.', ',');
+  // Competencias que comparten la nota v: "Innovación y Creatividad"
+  function competenciasCon(cats, notas, v) {
+    const l = cats.filter((_, i) => notas[i] === v).map(c => c.label);
+    return l.length > 1 ? `${l.slice(0, -1).join(', ')} y ${l[l.length - 1]}` : l[0];
+  }
+  // Resumen armado con los números de cada persona.
+  function buildResumenCompetencias(nombreCorto, cats, notas) {
+    const max = Math.max(...notas), min = Math.min(...notas);
+    const general = round1(notas.reduce((x, y) => x + y, 0) / notas.length);
+    const perfil = max - min <= 2.5 ? 'un perfil bastante parejo' : 'un perfil con matices bien marcados';
+    return `${nombreCorto} presenta ${perfil} entre sus diez competencias, con un promedio general de ${conComa(general)}/10. `
+      + `Se destaca en ${competenciasCon(cats, notas, max).toLowerCase()} (${conComa(max)}/10) y tiene más margen para seguir creciendo en ${competenciasCon(cats, notas, min).toLowerCase()} (${conComa(min)}/10).`;
   }
 
   // Se muestra en el dashboard de cualquier integrante con entrada en
@@ -174,67 +112,15 @@
     if (!comp) { section.style.display = 'none'; return; }
     section.style.display = '';
 
-    const labels = window.COMPETENCIAS_CATEGORIAS.map(c => c.label);
-    const self = comp.autoevaluacion;
-    const real = comp.real; // puede no existir todavía para algún integrante
-    const selfColor = member ? member.color : KEVIN_COLOR;
-    const realColor = Charts.COLORS.orange;
-
+    // Solo se muestra el promedio de sus evaluaciones (competencias.js).
+    const cats = window.COMPETENCIAS_CATEGORIAS;
+    const notas = window.COMPETENCIAS_PROMEDIO(compKey);
+    const max = Math.max(...notas), min = Math.min(...notas);
     document.getElementById('competenciasNombre').textContent = `Perfil de competencias — ${comp.nombre}`;
-
-    const datasets = [{ label: 'Autoevaluación', data: self, color: selfColor }];
-    if (real) datasets.push({ label: 'Evaluación real', data: real, color: realColor, dashed: true, hidden: true });
-    const chart = Charts.radar('chartCompetencias', labels, datasets);
-
-    // Botón "Real": superpone la segunda serie sobre la primera, sin volver
-    // a crear el gráfico (mismo canvas, mismos ejes) para que se vea "una
-    // arriba de la otra" con su propio color/trazo (línea punteada). Si
-    // todavía no hay evaluación real cargada para este integrante, el botón
-    // queda deshabilitado en vez de escondido, para que quede claro que la
-    // función existe pero falta el dato.
-    const toggleBtn = document.getElementById('toggleReal');
-    if (!real) {
-      toggleBtn.disabled = true;
-      toggleBtn.setAttribute('aria-pressed', 'false');
-      toggleBtn.textContent = 'Evaluación real: sin datos';
-      toggleBtn.onclick = null;
-    } else {
-      toggleBtn.disabled = false;
-      const setToggle = (on) => {
-        chart.data.datasets[1].hidden = !on;
-        chart.update();
-        toggleBtn.setAttribute('aria-pressed', String(on));
-        toggleBtn.textContent = on ? 'Ocultar evaluación real' : 'Ver evaluación real';
-      };
-      setToggle(false);
-      toggleBtn.onclick = () => setToggle(toggleBtn.getAttribute('aria-pressed') !== 'true');
-    }
-
-    // Punto más alto / más flojo, según la autoevaluación (el radar de base,
-    // siempre visible), con el valor real al lado como referencia cuando existe.
-    let topI = 0, weakI = 0;
-    self.forEach((v, i) => {
-      if (v > self[topI]) topI = i;
-      if (v < self[weakI]) weakI = i;
-    });
-    const realSuffix = (i) => real ? ` (real: ${real[i]})` : '';
-    document.getElementById('compTop').textContent = `${labels[topI]} · ${self[topI]}/10${realSuffix(topI)}`;
-    document.getElementById('compWeak').textContent = `${labels[weakI]} · ${self[weakI]}/10${realSuffix(weakI)}`;
-
-    // Resumen: se arma en base a los datos (no está escrito a mano), como el
-    // texto descriptivo de la imagen de referencia. Cada persona tiene un
-    // patrón de números distinto (dónde coincide con la mirada externa, dónde
-    // se aleja, qué tan parejo es su perfil), así que el texto sigue esos
-    // datos en vez de una plantilla fija — para que no todos los resúmenes
-    // digan lo mismo con el nombre cambiado. El tono es honesto pero cuidado:
-    // una brecha grande se nombra (con el número y la competencia puntual),
-    // pero siempre encuadrada como algo a tener en cuenta, nunca como un
-    // reproche ("se autopercibe mejor" quedó afuera a propósito). Se evitan
-    // pronombres con género (lo/la, "consigo mismo/a") porque no sabemos el
-    // género de cada integrante desde los datos.
-    const nombreCorto = comp.nombre.split(' ')[0];
-    document.getElementById('compSummary').textContent =
-      buildResumenCompetencias(nombreCorto, window.COMPETENCIAS_CATEGORIAS, self, real, topI, weakI);
+    Charts.radar('chartCompetencias', cats.map(c => c.label), [{ label: 'Promedio', data: notas, color: member ? member.color : KEVIN_COLOR }]);
+    document.getElementById('compTop').textContent = `${competenciasCon(cats, notas, max)} · ${conComa(max)}/10`;
+    document.getElementById('compWeak').textContent = `${competenciasCon(cats, notas, min)} · ${conComa(min)}/10`;
+    document.getElementById('compSummary').textContent = buildResumenCompetencias(comp.nombre.split(' ')[0], cats, notas);
   }
   renderCompetencias();
 
