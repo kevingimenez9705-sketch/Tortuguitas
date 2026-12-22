@@ -456,8 +456,70 @@ function pizza(){
   if(d.aura)S.push({c:'x-aura',f:est[0],h:`<div class="dosc"><div class="halo e" style="--c1:${est[1]};--c2:${est[2]}"><img src="${cara1}" alt=""></div><div class="pal"><p class="e" style="--d:1">Tu aura</p>${d.aura.map((w,k)=>`<h2 class="e" style="--d:${k*2+2}">${w}</h2>`).join('')}${d.comp?`<p class="e" style="--d:9">Tu punto más fuerte: ${esc(d.comp[0].toLowerCase())}, ${d.comp[1]}/10.</p>`:''}</div></div>`});
   const voz=VOCES[ctx.key]||VOCES.otros,dice=discurso(grupo,MES[mb],mx);
   S.push({c:'x-voz',f:'#070b18',p:'#fff1',dur:dice.length*26+9500,al:hablar,h:`<div class="quien" style="background-image:${art}"></div><div class="globo e" style="--d:2;--m:${col};--mt:${ctx.tinta}"><strong class="b">${esc(voz[0])}</strong><p><span class="fantasma">${esc(dice)}</span><span class="texto" data-t="${esc(dice)}"></span></p></div>`});
-  S.push({c:'x-carta',f:col,fin:1,h:`<div class="carta e" style="--a:${art}"><div class="foto"><h2>${esc(ctx.label)}</h2></div><dl>${[['Altas '+YEAR,fmt(d.total)],['Mejor mes',MES[mb]],...(L.length?[['Local',tit(L[0][0])]]:[]),...(Z?[['Zonal',tit(Z[0])]]:[]),['Marca',gana[0]],...(d.cum!=null?[['Cumplimiento',pc(d.cum)]]:[]),...(d.dem!=null?[['Demora',nd(d.dem)+' días']]:[]),...(d.aura?[['Aura',d.aura[0]]]:[])].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></div><div class="fila e" style="--d:3;justify-content:center"><button class="btn" data-a="otra">Ver de nuevo</button><button class="btn dos" data-a="no">Volver</button></div>`});
+  const datos=[['Altas '+YEAR,fmt(d.total)],['Mejor mes',MES[mb]],...(L.length?[['Local',tit(L[0][0])]]:[]),...(Z?[['Zonal',tit(Z[0])]]:[]),['Marca',gana[0]],...(d.cum!=null?[['Cumplimiento',pc(d.cum)]]:[]),...(d.dem!=null?[['Demora',nd(d.dem)+' días']]:[]),...(d.aura?[['Aura',d.aura[0]]]:[])];
+  S.push({c:'x-carta',al:()=>prepararImagen(datos),f:col,fin:1,h:`<div class="carta e" style="--a:${art}"><div class="foto"><h2>${esc(ctx.label)}</h2></div><dl>${datos.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></div><div class="fila e" style="--d:3;justify-content:center"><button class="btn" data-a="bajar">Descargar</button><button class="btn dos" data-a="otra">Ver de nuevo</button><button class="btn dos" data-a="no">Volver</button></div>`});
   return S;
+  }
+
+  // ---------- Carta para compartir ----------
+  // Imagen vertical de 1080 x 1920 (tamaño de estado de WhatsApp) dibujada en un canvas. Usa solo
+  // imágenes de este sitio. Se prepara al llegar a la carta: compartir exige responder al toque.
+  let imagen = null;
+  const cargar = (src) => new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
+  function prepararImagen(datos) {
+    if (!imagen) imagen = dibujarCarta(ctx, datos).catch(() => null);
+  }
+  async function dibujarCarta(c, datos) {
+    const [arte, escudo] = await Promise.all([cargar(c.arte), cargar('images/tortuguitas-logo.jpg'),
+      document.fonts.load('40px Bungee'), document.fonts.load('700 40px Rubik'), document.fonts.load('500 40px Rubik')]);
+    const W = 1080, H = 1920, lz = document.createElement('canvas'), g = lz.getContext('2d');
+    lz.width = W; lz.height = H;
+    g.fillStyle = c.color; g.fillRect(0, 0, W, H);
+    g.fillStyle = 'rgba(0,0,0,.13)';
+    for (let y = 0; y < H; y += 32) for (let x = 0; x < W; x += 32) { g.beginPath(); g.arc(x + 16, y + 16, 5, 0, 7); g.fill(); }
+    // Texto que se achica hasta entrar en el ancho
+    const texto = (s, x, y, max, tam, letra, color, lado = 'left') => {
+      g.textAlign = lado; g.fillStyle = color;
+      do { g.font = letra.replace('$', tam); } while (g.measureText(s).width > max && --tam > 16);
+      g.fillText(s, x, y);
+    };
+    g.save();
+    g.beginPath(); g.roundRect(60, 60, W - 120, 1690, 56); g.fillStyle = '#fff8e8'; g.fill();
+    g.beginPath(); g.roundRect(90, 90, W - 180, 800, 36); g.clip();
+    g.fillStyle = '#0b1020'; g.fillRect(90, 90, W - 180, 800);
+    if (arte) { const e = Math.max(900 / arte.width, 800 / arte.height); g.drawImage(arte, 540 - arte.width * e * 0.5, 90, arte.width * e, arte.height * e); }
+    const som = g.createLinearGradient(0, 480, 0, 890);
+    som.addColorStop(0, 'rgba(11,16,32,0)'); som.addColorStop(1, 'rgba(11,16,32,.95)');
+    g.fillStyle = som; g.fillRect(90, 90, W - 180, 800);
+    texto(c.label, 130, 760, 820, 92, '$px Bungee', '#fff');
+    texto(`Wrapped ${YEAR}`, 130, 840, 820, 60, '$px Bungee', '#ffc52e');
+    g.restore();
+    const alto = 820 / datos.length;
+    datos.forEach(([k, v], n) => {
+      const y = 910 + n * alto;
+      if (n) { g.fillStyle = 'rgba(11,16,32,.12)'; g.fillRect(130, y, W - 260, 4); }
+      texto(k, 130, y + alto / 2 + 14, 380, 40, '500 $px Rubik', '#0b1020');
+      texto(String(v), W - 130, y + alto / 2 + 15, 480, 44, '$px Bungee', '#0b1020', 'right');
+    });
+    if (escudo) { g.save(); g.beginPath(); g.arc(120, 1835, 52, 0, 7); g.clip(); g.drawImage(escudo, 68, 1783, 104, 104); g.restore(); }
+    texto('Las Tortuguitas Ninja', 200, 1850, 800, 42, '$px Bungee', c.tinta);
+    const blob = await new Promise((ok) => lz.toBlob(ok, 'image/png'));
+    return blob && new File([blob], `wrapped-${YEAR}-${slug(c.label)}.png`, { type: 'image/png' });
+  }
+  // En el celular abre el menú de compartir (WhatsApp, etc.); en la compu descarga el archivo.
+  async function bajar(b) {
+    const f = await imagen;
+    if (!f) { imagen = null; b.textContent = 'No se pudo'; return; }
+    if (matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({ files: [f] })) {
+      try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(f);
+    a.download = f.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    b.textContent = '¡Lista!';
+    setTimeout(() => { b.textContent = 'Descargar'; }, 2500);
   }
 
   // ---------- Puntos ----------
@@ -564,6 +626,7 @@ function dibujar(n){
   function abrir(c) {
     if (root) return;
     ctx = c;
+    imagen = null;
     d = calcular(c);
     if (!d) return;
     E = escenas();
@@ -601,6 +664,7 @@ function dibujar(n){
       if (b) {
         if (b.classList.contains('son')) sonido(!Music.isOn());
         else if (b.dataset.a === 'ver') { sonido(true); ir(1); }
+        else if (b.dataset.a === 'bajar') bajar(b);
         else if (b.dataset.a === 'otra') ir(1);
         else cerrar();
         return;
