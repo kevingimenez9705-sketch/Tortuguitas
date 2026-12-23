@@ -546,6 +546,14 @@ function stat(etiqueta, v) {
     <dd>${v == null ? '?' : `${String(v).replace('.', ',')}<small>/10</small>`}</dd></div>`;
 }
 
+// "Otros" no tiene evaluación: en lugar de las barras van sus tumbas entre las
+// llamas (por su frase) y, en la chapa, las altas que dejaron.
+const LLAMAS = Array.from({ length: 16 }, (_, i) => `<i style="left:${i * 6.4 - 1}%;height:${[58, 84, 66, 96, 72][i % 5]}%;animation-delay:${-((i * 7) % 10) / 10}s"></i>`).join('');
+function infierno(m) {
+  return `<div class="pj-infierno"><dt>Game over</dt><div class="pj-llamas" aria-hidden="true">${LLAMAS}</div>${m.selectores.map((n) => `<dd>${esc(n === 'Agustin Monte' ? 'Agustín M.' : n)}</dd>`).join('')}</div>`;
+}
+const altasDe = (m) => window.ALTAS_DATA.altas.filter((r) => m.selectores.includes(r.selector)).length;
+
 // "Tu Wrapped" (wrapped.js): en la pantallita, el nombre y las barritas con las altas por mes del integrante marcado.
 function pintarWrapped(m) {
   const meses = window.Wrapped.meses(m.selectores);
@@ -599,11 +607,12 @@ function previsualizar(i, sonar) {
     $('#pjFrase').textContent = m.frase;
     const comp = competencias(m);
     const sinEvaluar = comp.every((c) => c.v == null);
-    $('#pjStats').innerHTML = comp.map((c) => stat(c.label, c.v)).join('');
+    const caidos = m.key === 'otros';
+    $('#pjStats').innerHTML = caidos ? infierno(m) : comp.map((c) => stat(c.label, c.v)).join('');
     const nota = $('#pjPeriodoSel');
-    nota.innerHTML = !sinEvaluar ? `<span>Promedio<small>10 competencias</small></span><i aria-hidden="true" style="--v:${window.COMPETENCIAS_GENERAL(m.key) * 10}%"></i><b>${window.COMPETENCIAS_GENERAL(m.key).toFixed(1).replace('.', ',')}</b>` : m.key === 'otros' ? 'Sin evaluación de competencias' : 'Próximamente…';
-    nota.classList.toggle('pj--general', !sinEvaluar);
-    nota.classList.toggle('pj--pronto', sinEvaluar && m.key !== 'otros');
+    nota.innerHTML = !sinEvaluar ? `<span>Promedio<small>10 competencias</small></span><i aria-hidden="true" style="--v:${window.COMPETENCIAS_GENERAL(m.key) * 10}%"></i><b>${window.COMPETENCIAS_GENERAL(m.key).toFixed(1).replace('.', ',')}</b>` : caidos ? `<span>Su legado<small>Altas que dejaron</small></span><b>${fmtInt(altasDe(m))}</b>` : 'Próximamente…';
+    nota.classList.toggle('pj--general', !sinEvaluar || caidos);
+    nota.classList.toggle('pj--pronto', sinEvaluar && !caidos);
     const viejo = $('#pjLogrosSel'); if (viejo) viejo.remove();
     const chips = logrosHtml(m, true);
     if (chips) nota.insertAdjacentHTML('afterend', `<div id="pjLogrosSel">${chips}</div>`);

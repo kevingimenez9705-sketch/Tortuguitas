@@ -184,6 +184,16 @@ body.pj.pj--jugando{overflow:hidden;}
 .pj-stat--nd dd{color:var(--pj-texto-3);font-family:var(--pj-pixel);font-size:12px;}
 .pj-periodo.pj--pronto{font-family:var(--pj-pixel);font-size:10px;line-height:1.6;color:#ffcf3f;animation:pj-parpadeo 1.2s steps(2) infinite;}
 .pj-periodo{margin:14px 0 0;font-size:12px;color:var(--pj-texto-3);}
+/* "Otros": sus tumbas en el infierno, en lugar de las barras de competencias. */
+.pj-infierno{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-wrap:wrap;justify-content:center;gap:7px 9px;padding:9px 8px 12px;border:2px solid #0c0a07;border-radius:14px;background:linear-gradient(180deg, #12060a, #4a1207 65%, #a8330a);box-shadow:inset 0 2px 10px rgba(0,0,0,.8);}
+.pj-infierno dt{flex-basis:100%;text-align:center;font-family:var(--pj-pixel);font-size:11px;line-height:1.2;text-transform:uppercase;color:#ffcf3f;animation:pj-parpadeo 1.6s steps(2) infinite;}
+.pj-infierno dd{flex:0 1 calc(20% - 8px);display:grid;align-content:end;justify-items:center;gap:3px;height:44px;margin:0;padding:0 2px 5px;border-radius:22px 22px 3px 3px;background:linear-gradient(90deg, #a3a7b1, #6b707d 75%);box-shadow:inset 0 2px 0 rgba(255,255,255,.35), 0 3px 0 #22140f;font-size:11px;line-height:1;font-weight:800;color:#14110d;white-space:nowrap;}
+.pj-infierno dd::before{content:"";width:12px;height:16px;background:linear-gradient(#33363f,#33363f) 50% 0/4px 100% no-repeat, linear-gradient(#33363f,#33363f) 0 4px/100% 4px no-repeat;}
+.pj-llamas{position:absolute;inset:auto 0 0;height:62%;z-index:-1;}
+.pj-llamas i{position:absolute;bottom:-6px;width:9%;border-radius:50% 50% 45% 45%/75% 75% 25% 25%;background:linear-gradient(0deg, #ffcf3f, #ff7a1a 45%, #e0310c 75%, transparent);transform-origin:50% 100%;opacity:.85;animation:pj-llama .9s ease-in-out infinite alternate;}
+@keyframes pj-llama{from{transform:scaleY(.7) skewX(-5deg);}to{transform:scaleY(1.1) skewX(6deg);}}
+.pj--general span:nth-last-child(2){grid-column:1 / 3;}
+
 /* Promedio general: la misma chapa del Wrapped, con barra de energía y pantallita. */
 .pj-periodo.pj--general{
   display:grid;
@@ -416,6 +426,8 @@ body.pj.pj--jugando{overflow:hidden;}
   .pj-ficha{padding:16px 18px 20px;border-radius:22px;margin-top:-18px;}
   .pj-nombre{margin-top:8px;}
   .pj-stat{grid-template-columns:118px 1fr 44px;gap:8px;}
+  .pj-infierno{gap:7px 4px;padding-inline:5px;}
+  .pj-infierno dd{flex-basis:calc(20% - 4px);min-width:0;padding-inline:0;font-size:9.5px;letter-spacing:-.02em;}
   .pj-stat dt{font-size:10.5px;}
   .pj-slots{grid-template-columns:repeat(4, minmax(0, 1fr));gap:12px 8px;padding:4px 0 10px;align-self:stretch;}
   .pj-slot{padding:6px 5px 7px;gap:5px;border-radius:22px 22px 14px 14px;}
@@ -725,7 +737,7 @@ body.pj.pj--jugando{overflow:hidden;}
 @keyframes pj-destello{0%{opacity:0;}20%{opacity:.85;}100%{opacity:0;}}
 
 @media (prefers-reduced-motion: reduce){
-  .pj-slot,.pj-arte,.pj-arte::after,.pj-ficha > *,.pj-stat-barra i,.pj-periodo,.pj-panel,.pj-etiqueta{transition:none !important;animation:none !important;}
+  .pj-slot,.pj-arte,.pj-arte::after,.pj-ficha > *,.pj-stat-barra i,.pj-infierno dt,.pj-llamas i,.pj-periodo,.pj-panel,.pj-etiqueta{transition:none !important;animation:none !important;}
   .pj-slot.pj--titila .pj-slot-pantalla::after,.pj-aviso{animation:none !important;}
   .pj-wrapped,.pj-wrapped-barras i{transition:none !important;}
 }
