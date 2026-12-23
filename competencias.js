@@ -79,3 +79,9 @@ window.COMPETENCIAS_PROMEDIO = (key) => {
     return Math.round(notas.reduce((a, n) => a + n, 0) / notas.length * 10) / 10;
   });
 };
+
+// Promedio general: el de las diez competencias ya promediadas, con un decimal.
+window.COMPETENCIAS_GENERAL = (key) => {
+  const p = window.COMPETENCIAS_PROMEDIO(key);
+  return p && Math.round(p.reduce((a, n) => a + n, 0) / p.length * 10) / 10;
+};

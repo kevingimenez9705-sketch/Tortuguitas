@@ -92,9 +92,8 @@
     return l.length > 1 ? `${l.slice(0, -1).join(', ')} y ${l[l.length - 1]}` : l[0];
   }
   // Resumen armado con los números de cada persona.
-  function buildResumenCompetencias(nombreCorto, cats, notas) {
+  function buildResumenCompetencias(nombreCorto, cats, notas, general) {
     const max = Math.max(...notas), min = Math.min(...notas);
-    const general = round1(notas.reduce((x, y) => x + y, 0) / notas.length);
     const perfil = max - min <= 2.5 ? 'un perfil bastante parejo' : 'un perfil con matices bien marcados';
     return `${nombreCorto} presenta ${perfil} entre sus diez competencias, con un promedio general de ${conComa(general)}/10. `
       + `Se destaca en ${competenciasCon(cats, notas, max).toLowerCase()} (${conComa(max)}/10) y tiene más margen para seguir creciendo en ${competenciasCon(cats, notas, min).toLowerCase()} (${conComa(min)}/10).`;
@@ -120,7 +119,7 @@
     Charts.radar('chartCompetencias', cats.map(c => c.label), [{ label: 'Promedio', data: notas, color: member ? member.color : KEVIN_COLOR }]);
     document.getElementById('compTop').textContent = `${competenciasCon(cats, notas, max)} · ${conComa(max)}/10`;
     document.getElementById('compWeak').textContent = `${competenciasCon(cats, notas, min)} · ${conComa(min)}/10`;
-    document.getElementById('compSummary').textContent = buildResumenCompetencias(comp.nombre.split(' ')[0], cats, notas);
+    document.getElementById('compSummary').textContent = buildResumenCompetencias(comp.nombre.split(' ')[0], cats, notas, window.COMPETENCIAS_GENERAL(compKey));
   }
   renderCompetencias();
 
