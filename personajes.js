@@ -39,7 +39,7 @@
 // (nunca volumen de altas), igual que el Wrapped.
 // Sin WebGL, o si three.js no carga, las paradas se muestran como tarjetas.
 import { crearSala } from './sala.js?v=20261020b';
-import { armarCementerio, DURACION as DURACION_CEM, BORDE as BORDE_CEM } from './cementerio.js?v=20261021b';
+import { armarCementerio, FANTASMAS, FRASES as FRASES_FANTASMA, DURACION as DURACION_CEM, BORDE as BORDE_CEM } from './cementerio.js?v=20261021b';
 import { crearMapa3D } from './mapa3d.js?v=20261021';
 import { crearPersonajes } from './personajes-3d.js?v=20261029';
 
@@ -303,6 +303,7 @@ const Sonido = (() => {
   }
   return {
     mover: () => tono(540, 0.05),
+    fantasma: () => { tono(330, 0.35, { tipo: 'sine', vol: 0.06, hasta: 640 }); tono(640, 0.5, { tipo: 'sine', vol: 0.05, hasta: 260, en: 0.32 }); },
     elegir: () => [523, 659, 784, 1047].forEach((f, i) => tono(f, 0.14, { en: i * 0.07, vol: 0.035 })),
     aparecer: () => tono(160, 0.55, { tipo: 'sawtooth', vol: 0.025, hasta: 960 }),
     parada: () => { tono(880, 0.08, { tipo: 'triangle', vol: 0.05 }); tono(1320, 0.12, { tipo: 'triangle', vol: 0.04, en: 0.06 }); },
@@ -550,8 +551,36 @@ function stat(etiqueta, v) {
 // llamas (por su frase) y, en la chapa, las altas que dejaron.
 const LLAMAS = Array.from({ length: 16 }, (_, i) => `<i style="left:${i * 6.4 - 1}%;height:${[58, 84, 66, 96, 72][i % 5]}%;animation-delay:${-((i * 7) % 10) / 10}s"></i>`).join('');
 function infierno(m) {
-  return `<div class="pj-infierno"><dt>Game over</dt><div class="pj-llamas" aria-hidden="true">${LLAMAS}</div>${m.selectores.map((n) => `<dd>${esc(n === 'Agustin Monte' ? 'Agustín M.' : n)}</dd>`).join('')}</div>`;
+  return `<div class="pj-infierno"><dt>Game over · despertalos</dt><div class="pj-llamas" aria-hidden="true">${LLAMAS}</div>${m.selectores.map((n) => {
+    const f = FANTASMAS.find((x) => x.nombre === n), corto = esc(n === 'Agustin Monte' ? 'Agustín M.' : n);
+    return `<dd style="--fan:${f ? f.color : '#dfe6ff'}"><svg class="pj-alma" viewBox="0 0 32 38" aria-hidden="true"><path d="M2 38V16a14 14 0 0 1 28 0v22l-4.7-5-4.6 5-4.7-5-4.7 5-4.6-5z"/><circle cx="11" cy="16" r="3.4"/><circle cx="21" cy="16" r="3.4"/><ellipse cx="16" cy="24" rx="2.6" ry="3.4"/></svg><button class="pj-tumba" type="button">${corto}</button></dd>`;
+  }).join('')}<p class="pj-dicho" role="status"></p></div>`;
 }
+// Al tocar una tumba sale su fantasma (el del cementerio) y dice una de sus
+// frases. Cada tanto se asoma uno solo, para que se note que hay alguien.
+let dichoAnterior = '', dichoFin = 0;
+function despertar(tumba) {
+  const dd = tumba.parentElement, caja = dd.parentElement, dicho = caja.querySelector('.pj-dicho');
+  const otras = FRASES_FANTASMA.filter((f) => f !== dichoAnterior);
+  dichoAnterior = otras[Math.floor(Math.random() * otras.length)];
+  caja.querySelectorAll('dd').forEach((x) => x.classList.remove('pj--sale', 'pj--asoma'));
+  void dd.offsetWidth; // reinicia la animación si es la misma tumba
+  dd.classList.add('pj--sale');
+  // El cartel va en la otra fila, para no tapar al fantasma
+  dicho.classList.toggle('pj--abajo', dd.offsetTop === caja.querySelector('dd').offsetTop);
+  dicho.style.setProperty('--fan', dd.style.getPropertyValue('--fan'));
+  dicho.innerHTML = `<b>${esc(tumba.textContent)}</b> ${esc(dichoAnterior)}`;
+  Sonido.fantasma();
+  clearTimeout(dichoFin);
+  dichoFin = setTimeout(() => { dd.classList.remove('pj--sale'); dicho.textContent = ''; }, 2600);
+}
+$('#pjStats').addEventListener('click', (e) => { const x = e.target.closest('.pj-tumba'); if (x) despertar(x); });
+if (!reduce) setInterval(() => {
+  const almas = pantalla.hidden ? [] : [...document.querySelectorAll('.pj-infierno dd')];
+  if (!almas.length || document.querySelector('.pj-infierno .pj--sale')) return;
+  almas.forEach((x) => x.classList.remove('pj--asoma'));
+  almas[Math.floor(Math.random() * almas.length)].classList.add('pj--asoma');
+}, 2400);
 const altasDe = (m) => window.ALTAS_DATA.altas.filter((r) => m.selectores.includes(r.selector)).length;
 
 // "Tu Wrapped" (wrapped.js): en la pantallita, el nombre y las barritas con las altas por mes del integrante marcado.
@@ -629,7 +658,7 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     previsualizar(indice + paso, true);
     slotsEl.querySelectorAll('.pj-slot')[indice].focus({ preventScroll: true });
-  } else if (e.key === 'Enter' && !e.target.closest('a, .pj-sonido, .pj-wrapped')) {
+  } else if (e.key === 'Enter' && !e.target.closest('a, .pj-sonido, .pj-wrapped, .pj-tumba')) {
     e.preventDefault();
     confirmar();
   }
