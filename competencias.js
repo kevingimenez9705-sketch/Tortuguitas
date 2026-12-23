@@ -57,6 +57,7 @@ window.COMPETENCIAS_DATA = {
     nombre: 'Albana Pais',
     autoevaluacion: [8, 8, 8, 8, 8, 8, 6, 9, 9, 7],
     real: [7, 9, 9, 10, 7, 8, 6, 8, 8, 6],
+    tercera: [6, 8, 8, 8, 6, 7, 7, 10, 8, 7],
   },
   kevin: {
     nombre: 'Kevin García',
