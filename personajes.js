@@ -601,7 +601,7 @@ function previsualizar(i, sonar) {
     const sinEvaluar = comp.every((c) => c.v == null);
     $('#pjStats').innerHTML = comp.map((c) => stat(c.label, c.v)).join('');
     const nota = $('#pjPeriodoSel');
-    nota.innerHTML = !sinEvaluar ? `<span>Promedio general<small>de sus 10 competencias</small></span><b>${String(window.COMPETENCIAS_GENERAL(m.key)).replace('.', ',')}<small>/10</small></b>` : m.key === 'otros' ? 'Sin evaluación de competencias' : 'Próximamente…';
+    nota.innerHTML = !sinEvaluar ? `<span>Promedio<small>10 competencias</small></span><i aria-hidden="true" style="--v:${window.COMPETENCIAS_GENERAL(m.key) * 10}%"></i><b>${window.COMPETENCIAS_GENERAL(m.key).toFixed(1).replace('.', ',')}</b>` : m.key === 'otros' ? 'Sin evaluación de competencias' : 'Próximamente…';
     nota.classList.toggle('pj--general', !sinEvaluar);
     nota.classList.toggle('pj--pronto', sinEvaluar && m.key !== 'otros');
     const viejo = $('#pjLogrosSel'); if (viejo) viejo.remove();

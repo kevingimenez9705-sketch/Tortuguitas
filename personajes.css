@@ -184,11 +184,25 @@ body.pj.pj--jugando{overflow:hidden;}
 .pj-stat--nd dd{color:var(--pj-texto-3);font-family:var(--pj-pixel);font-size:12px;}
 .pj-periodo.pj--pronto{font-family:var(--pj-pixel);font-size:10px;line-height:1.6;color:#ffcf3f;animation:pj-parpadeo 1.2s steps(2) infinite;}
 .pj-periodo{margin:14px 0 0;font-size:12px;color:var(--pj-texto-3);}
-.pj-periodo.pj--general{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding-top:9px;border-top:1px solid #ffffff24;}
-.pj--general span{font-size:13px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#fff;}
-.pj--general span small{display:block;font-size:11px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--pj-texto-2);}
-.pj--general b{font-size:26px;line-height:1;color:#fff;white-space:nowrap;}
-.pj--general b small{margin-left:1px;font-size:12px;font-weight:600;color:var(--pj-texto-3);}
+/* Promedio general: la misma chapa del Wrapped, con barra de energía y pantallita. */
+.pj-periodo.pj--general{
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:center;
+  gap:14px;
+  padding:7px 8px 7px 14px;
+  border:2px solid #0c0a07;
+  border-radius:14px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.03) 0 1px, transparent 1px 4px),
+    linear-gradient(180deg, #6a6255, #3d382f);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2), inset 0 -2px 0 rgba(0,0,0,.35), 0 3px 0 #0c0a07, 0 0 22px -6px var(--c-osc);
+}
+.pj--general span{font-family:var(--pj-placa);font-size:16px;line-height:1.05;text-transform:uppercase;color:#fff;text-shadow:0 2px 0 #1b1712;}
+.pj--general span small{display:block;font-size:12px;color:#efe9dc;}
+.pj--general i{height:18px;border-radius:5px;background:linear-gradient(90deg, var(--c-osc) var(--v), transparent 0), #14110d;box-shadow:inset 0 0 0 2px #0c0a07, inset 0 7px 0 rgba(255,255,255,.14);
+  -webkit-mask:repeating-linear-gradient(90deg, #000 0 calc(10% - 2px), transparent calc(10% - 2px) 10%);mask:repeating-linear-gradient(90deg, #000 0 calc(10% - 2px), transparent calc(10% - 2px) 10%);}
+.pj--general b{padding:9px 10px 7px;border-radius:9px;background:repeating-linear-gradient(0deg, rgba(255,255,255,.05) 0 1px, transparent 1px 3px), #050403;box-shadow:inset 0 2px 5px rgba(0,0,0,.9), 0 1px 0 rgba(255,255,255,.15);font-family:var(--pj-pixel);font-weight:400;font-size:18px;line-height:1;color:#ffcf3f;white-space:nowrap;}
 
 /* Casilleros estilo Metal Slug ("Soldier Select") pero curvos: metal con
    puntas redondeadas, retrato pixel art (images/retro-*.png) con arco arriba,
