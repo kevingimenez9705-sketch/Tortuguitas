@@ -184,6 +184,11 @@ body.pj.pj--jugando{overflow:hidden;}
 .pj-stat--nd dd{color:var(--pj-texto-3);font-family:var(--pj-pixel);font-size:12px;}
 .pj-periodo.pj--pronto{font-family:var(--pj-pixel);font-size:10px;line-height:1.6;color:#ffcf3f;animation:pj-parpadeo 1.2s steps(2) infinite;}
 .pj-periodo{margin:14px 0 0;font-size:12px;color:var(--pj-texto-3);}
+.pj-periodo.pj--general{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding-top:9px;border-top:1px solid #ffffff24;}
+.pj--general span{font-size:13px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#fff;}
+.pj--general span small{display:block;font-size:11px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--pj-texto-2);}
+.pj--general b{font-size:26px;line-height:1;color:#fff;white-space:nowrap;}
+.pj--general b small{margin-left:1px;font-size:12px;font-weight:600;color:var(--pj-texto-3);}
 
 /* Casilleros estilo Metal Slug ("Soldier Select") pero curvos: metal con
    puntas redondeadas, retrato pixel art (images/retro-*.png) con arco arriba,
