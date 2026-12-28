@@ -40,6 +40,7 @@ window.COMPETENCIAS_DATA = {
     autoevaluacion: [7.5, 7, 10, 8, 7, 7, 9, 8.5, 8, 10],
     real: [6, 5, 6, 9, 5, 4, 8, 5, 5, 10],
     tercera: [9, 7, 9, 10, 6, 7, 9, 6, 8, 8],
+    ajuste: { liderazgo: 7, comunicacion: 7 },
   },
   rafael: {
     nombre: 'Rafael Barberi',
