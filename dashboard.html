@@ -4,177 +4,58 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Altas de personal · Dashboard</title>
-<link rel="stylesheet" href="styles.css?v=20261222" />
-<script src="vendor/chart.umd.min.js"></script>
+<link rel="preload" href="vendor/inter-tight.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="stylesheet" href="dashboard.css?v=20270102" />
 </head>
-<body>
+<body class="pal p-kevin">
 <script src="transition.js?v=20261019"></script>
-<div class="container">
+<div class="fondo"></div>
 
-  <div class="hero">
-    <a class="dash-nav" href="index.html">← Equipo</a>
-    <div class="hero-top">
-      <img class="hero-avatar" id="heroAvatar" alt="" />
-      <div>
-        <span class="breadcrumb" id="heroBreadcrumb">Selección · Operaciones · Dashboard</span>
-        <h1 id="heroTitle">Altas de personal</h1>
-        <p id="heroSubtitle">Volumen de altas, demora y participación por selector · Sabores Express y Hamburguesas Extremas.</p>
-        <div class="hero-badges" id="heroBadges"></div>
-      </div>
+<!-- Degradés e íconos: toman el color del integrante (--i0 a --i4 en dashboard.css) -->
+<svg class="defs" width="0" height="0" aria-hidden="true"><defs>
+  <linearGradient id="g-metal" x1="0" y1="0" x2=".7" y2="1"><stop style="stop-color:var(--i0)"/><stop offset=".42" style="stop-color:var(--i2)"/><stop offset="1" style="stop-color:var(--i3)"/></linearGradient>
+  <linearGradient id="g-sombra" x1="0" y1="0" x2=".5" y2="1"><stop style="stop-color:var(--i2)"/><stop offset="1" style="stop-color:var(--i4)"/></linearGradient>
+  <linearGradient id="g-brillo" x1="0" y1="0" x2="0" y2="1"><stop style="stop-color:var(--i0)"/><stop offset="1" style="stop-color:var(--i2)"/></linearGradient>
+  <linearGradient id="g-area" x1="0" y1="0" x2="0" y2="1"><stop style="stop-color:var(--g)" stop-opacity=".42"/><stop offset="1" style="stop-color:var(--g)" stop-opacity="0"/></linearGradient>
+  <symbol id="i-altas" viewBox="0 0 64 64"><path d="M25 4h14l-3 13h-8z" fill="url(#g-sombra)"/><rect x="11" y="14" width="42" height="46" rx="8" fill="url(#g-metal)"/><rect x="26" y="18" width="12" height="4" rx="2" fill="var(--i4)"/><circle cx="32" cy="34" r="7" fill="var(--i4)"/><path d="M19 52c0-8 6-11 13-11s13 3 13 11z" fill="var(--i4)"/><path d="M15 20c0-2 1-3 3-3h5" stroke="var(--i0)" stroke-width="2" stroke-linecap="round" fill="none"/></symbol>
+  <symbol id="i-sabores" viewBox="0 0 64 64"><path d="M5 45C5 24 17 12 32 12s27 12 27 33c0 4-3 6-7 6H12c-4 0-7-2-7-6z" fill="url(#g-sombra)"/><path d="M8 42C9 25 19 16 32 16s23 9 24 26" fill="none" stroke="url(#g-brillo)" stroke-width="9" stroke-linecap="round" stroke-dasharray="1 9.4"/><path d="M14 45c0-15 8-22 18-22s18 7 18 22c0 2-1 3-3 3H17c-2 0-3-1-3-3z" fill="url(#g-metal)"/><path d="M24 33l3 6M32 31v7M40 33l-3 6" stroke="var(--i3)" stroke-width="2.4" stroke-linecap="round"/></symbol>
+  <symbol id="i-extremas" viewBox="0 0 64 64"><path d="M7 29C7 15 18 8 32 8s25 7 25 21c0 2-1 3-3 3H10c-2 0-3-1-3-3z" fill="url(#g-metal)"/><path d="M5 36c4-4 7 3 11 0s7 3 11 0 7 3 11 0 7 3 11 0 6 0 10 0" stroke="var(--i1)" stroke-width="4" fill="none" stroke-linecap="round"/><rect x="7" y="40" width="50" height="8" rx="4" fill="var(--i4)"/><path d="M8 51h48c0 5-3 8-8 8H16c-5 0-8-3-8-8z" fill="url(#g-sombra)"/><g fill="var(--i0)"><ellipse cx="22" cy="18" rx="2.6" ry="1.6"/><ellipse cx="33" cy="14" rx="2.6" ry="1.6"/><ellipse cx="43" cy="20" rx="2.6" ry="1.6"/><ellipse cx="31" cy="23" rx="2.6" ry="1.6"/></g></symbol>
+  <symbol id="i-demora" viewBox="0 0 64 64"><path d="M17 52l-6 8M47 52l6 8" stroke="url(#g-sombra)" stroke-width="5" stroke-linecap="round"/><path d="M6 21a11 11 0 0 1 18-12zM58 21A11 11 0 0 0 40 9z" fill="url(#g-metal)"/><path d="M32 5v7" stroke="var(--i2)" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="35" r="23" fill="url(#g-metal)"/><circle cx="32" cy="35" r="17" fill="var(--i1)"/><circle cx="32" cy="35" r="17" fill="none" stroke="var(--i3)" stroke-width="1.5"/><path d="M32 24v11l8 5" stroke="var(--i4)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+  <symbol id="i-cumpl" viewBox="0 0 64 64"><circle cx="30" cy="35" r="25" fill="url(#g-metal)"/><circle cx="30" cy="35" r="19" fill="var(--i4)"/><circle cx="30" cy="35" r="14" fill="url(#g-brillo)"/><circle cx="30" cy="35" r="8" fill="var(--i4)"/><circle cx="30" cy="35" r="3.6" fill="var(--i1)"/><path d="M30 35L52 13" stroke="var(--i0)" stroke-width="3.4" stroke-linecap="round"/><path d="M48 9l8-6 1 7 6 1-6 7-8 0z" fill="url(#g-metal)"/></symbol>
+</defs></svg>
+
+<nav aria-label="Pantallas"><a class="volver" href="index.html"><img src="images/tortuguitas-logo.jpg" alt="" />Inicio</a></nav>
+
+<main class="container">
+  <header class="hero">
+    <div class="quien" id="quien" role="group" aria-label="Panel de"></div>
+    <div class="busca" id="busca">
+      <input id="q" type="search" placeholder="Local o zonal" aria-label="Buscar local o zonal" autocomplete="off" />
+      <ul id="resultados" hidden></ul>
     </div>
-  </div>
+    <a class="volver chico" href="index.html" aria-label="Volver al inicio"><img src="images/tortuguitas-logo.jpg" alt="" /></a>
+    <h1 id="titulo">Altas</h1>
+    <div class="periodos" id="periodos" role="group" aria-label="Período"></div>
+    <div class="t meses" id="meses" role="group" aria-label="Meses del período" hidden></div>
+  </header>
 
-  <div class="card competencias-card" id="competenciasSection" style="display:none;">
-    <div class="section-label" style="margin-top:0;">Perfil de competencias</div>
-    <div class="competencias-layout">
-      <div class="competencias-chart-col">
-        <div class="competencias-chart-head">
-          <h3 id="competenciasNombre">Perfil de competencias</h3>
-        </div>
-        <p class="desc">Promedio de sus evaluaciones, por competencia · escala 0–10</p>
-        <div class="chart-wrap radar-wrap"><canvas id="chartCompetencias"></canvas></div>
-      </div>
-      <div class="competencias-side">
-        <div class="comp-stat">
-          <span class="comp-stat-label">Punto más alto</span>
-          <span class="comp-stat-value comp-stat-value--up" id="compTop">—</span>
-        </div>
-        <div class="comp-stat">
-          <span class="comp-stat-label">Punto más flojo</span>
-          <span class="comp-stat-value comp-stat-value--down" id="compWeak">—</span>
-        </div>
-        <p class="comp-summary" id="compSummary"></p>
-      </div>
-    </div>
-  </div>
+  <!-- Las pantallas las arma app.js -->
+  <section class="vista" id="v-altas"></section>
+  <section class="vista" id="v-zonas"></section>
+  <section class="vista" id="v-ranking"></section>
+  <section class="vista" id="v-equipo"></section>
+  <section class="vista" id="v-anios"></section>
+  <section class="vista" id="v-perfil"></section>
 
-  <div class="card sd-card" id="sdState" style="display:none;">
-    <div class="sd-icon">S/D</div>
-    <h3>Sin datos disponibles</h3>
-    <p class="desc" id="sdMessage"></p>
-    <a class="btn-primary" href="index.html">← Volver al equipo</a>
-  </div>
-
-  <div id="mainContent">
-  <div class="section-label" id="zonaSectionLabel" style="margin-top:0;">Cobertura geográfica</div>
-  <div class="card zona-card" id="zonaMapCard" style="margin-bottom:20px;">
-    <h3>Mapa de zonas</h3>
-    <p class="desc">Altas por zona geográfica del local · Zona Norte, Zona Oeste, Zona Sur y Capital Federal. "Otros" agrupa localidades fuera de esas 4 zonas (La Plata, Mar del Plata, Rosario, Zárate, etc.), según el período elegido arriba. Las altas sin local (ene–feb 2024) no entran en el mapa.</p>
-    <div class="zona-map-wrap">
-      <svg class="zona-map" viewBox="0 0 500 480" role="img" aria-label="Mapa de zonas: Norte, Oeste, Sur y Capital Federal">
-        <g stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round">
-          <path class="zona-fill zona-norte" d="M145,15 L250,8 L330,50 L300,95 L355,130 L340,165 L295,145 L250,180 L200,150 L160,180 L120,145 L95,130 L100,70 Z" />
-          <path class="zona-fill zona-oeste" d="M95,130 L120,145 L160,180 L200,150 L250,180 L270,230 L240,270 L280,310 L250,350 L290,390 L260,420 L250,460 L215,420 L175,445 L130,400 L150,350 L95,330 L110,280 L55,250 L70,200 L30,165 L60,110 L95,130 Z" />
-          <path class="zona-fill zona-sur" d="M270,230 L300,255 L330,235 L350,270 L385,245 L385,210 L440,235 L470,290 L460,345 L410,330 L420,380 L370,420 L330,400 L300,440 L250,460 L260,420 L290,390 L250,350 L280,310 L240,270 Z" />
-          <path class="zona-fill zona-capital" d="M250,180 L295,145 L340,165 L355,130 L410,175 L385,210 L385,245 L350,270 L330,235 L300,255 L270,230 Z" />
-        </g>
-        <g class="zona-label-group">
-          <g transform="translate(148,100)"><rect class="zona-label-bg" x="-52" y="-22" width="104" height="40" rx="8" /><text class="zona-label-text" text-anchor="middle" dy="-3">Zona Norte</text><text class="zona-label-count" id="zonaSvgNorte" text-anchor="middle" dy="14"></text></g>
-          <g transform="translate(150,300)"><rect class="zona-label-bg" x="-52" y="-22" width="104" height="40" rx="8" /><text class="zona-label-text" text-anchor="middle" dy="-3">Zona Oeste</text><text class="zona-label-count" id="zonaSvgOeste" text-anchor="middle" dy="14"></text></g>
-          <g transform="translate(340,355)"><rect class="zona-label-bg" x="-46" y="-22" width="92" height="40" rx="8" /><text class="zona-label-text" text-anchor="middle" dy="-3">Zona Sur</text><text class="zona-label-count" id="zonaSvgSur" text-anchor="middle" dy="14"></text></g>
-          <g transform="translate(436,197)"><rect class="zona-label-bg zona-label-bg--capital" x="-68" y="-22" width="136" height="40" rx="8" /><text class="zona-label-text" text-anchor="middle" dy="-3">Capital Federal</text><text class="zona-label-count" id="zonaSvgCapital" text-anchor="middle" dy="14"></text></g>
-        </g>
-      </svg>
-      <ul class="legend-list zona-legend" id="zonaLegend"></ul>
-    </div>
-  </div>
-
-  <div class="toolbar" id="toolbar">
-    <label>PERÍODO</label>
-    <button class="chip" data-period="1">Mes actual</button>
-    <button class="chip" data-period="3">3 meses</button>
-    <button class="chip" data-period="6">6 meses</button>
-    <button class="chip" data-period="12">12 meses</button>
-    <button class="chip" data-period="historico">Histórico</button>
-    <button class="chip" data-period="custom">Meses específicos...</button>
-    <div class="months-picker" id="monthsPicker"></div>
-  </div>
-
-  <div class="kpis" id="kpis"></div>
-
-  <div class="card" style="margin-bottom:16px;">
-    <h3>Altas totales por mes</h3>
-    <div class="chart-wrap"><canvas id="chartAltasMes"></canvas></div>
-  </div>
-
-  <div class="section-label">Comparación por año</div>
-  <p class="desc" style="margin:0 0 10px;">Años completos, sin importar el período elegido arriba · Sabores + Extremas, sin Piccola</p>
-  <div class="grid cols-2">
-    <div class="card">
-      <h3>Altas por mes, año contra año</h3>
-      <p class="desc">Una línea por año</p>
-      <div class="chart-wrap"><canvas id="chartAnios"></canvas></div>
-    </div>
-    <div class="card year-card">
-      <h3>Totales por año</h3>
-      <p class="desc" id="aniosDesc"></p>
-      <div class="year-table-wrap"><table class="year-table" id="aniosTabla"></table></div>
-    </div>
-  </div>
-
-  <div class="section-label">Top locales / zonales</div>
-  <div class="grid cols-2">
-    <div class="card"><h3>Top 5 zonales</h3><p class="desc">Sabores Express</p>
-      <div class="chart-wrap small"><canvas id="chartTopZonalSabores"></canvas></div></div>
-    <div class="card"><h3>Top 5 zonales</h3><p class="desc">Hamburguesas Extremas</p>
-      <div class="chart-wrap small"><canvas id="chartTopZonalExtremas"></canvas></div></div>
-  </div>
-  <div class="grid cols-2">
-    <div class="card"><h3>Top 5 locales</h3><p class="desc">Sabores Express</p>
-      <div class="chart-wrap small"><canvas id="chartTopLocalSabores"></canvas></div></div>
-    <div class="card"><h3>Top 5 locales</h3><p class="desc">Hamburguesas Extremas</p>
-      <div class="chart-wrap small"><canvas id="chartTopLocalExtremas"></canvas></div></div>
-  </div>
-
-  <div class="section-label" id="piccolaSectionLabel">Piccola (aparte)</div>
-  <div class="card" id="piccolaCard" style="margin-bottom:16px;">
-    <h3>Altas Piccola por mes</h3>
-    <p class="desc" id="piccolaDesc"></p>
-    <div class="chart-wrap small" id="piccolaChartWrap"><canvas id="chartPiccola"></canvas></div>
-  </div>
-
-  <div class="section-label">Por selector</div>
-  <div class="card" style="margin-bottom:16px;">
-    <h3>Demora por selector</h3>
-    <p class="desc">Promedio de días hábiles de apertura a primer día (menos es mejor)</p>
-    <ul class="rank-list" id="rankDemora"></ul>
-  </div>
-  <div class="card" style="margin-bottom:16px;">
-    <h3>Resumen por selector</h3>
-    <p class="desc" id="selResumenDesc">Volumen en contexto, calidad y plazos de cada selector</p>
-    <div class="sr-grid" id="selResumen"></div>
-  </div>
-  <div class="card" style="margin-bottom:16px;">
-    <h3>Fuera de plazo por puesto</h3>
-    <p class="desc">Altas que superaron el plazo de días hábiles de apertura a primer día: crew 3, encargado 5, gerente 7</p>
-    <div id="plazoPuesto"></div>
-  </div>
-
-  <div class="section-label">Cumplimiento de selección</div>
-  <p class="desc" id="cumplDesc" style="margin:0 0 10px;">Enviados vs. vacantes totales</p>
-  <div class="grid cols-2">
-    <div class="card">
-      <h3>Cumplimiento por mes</h3>
-      <p class="desc">Enviados / vacantes de cada mes</p>
-      <div class="chart-wrap"><canvas id="chartCumplimientoMes"></canvas></div>
-    </div>
-    <div class="card">
-      <h3>Ranking de cumplimiento</h3>
-      <p class="desc">Promedio de cumplimiento por selector</p>
-      <ul class="rank-list" id="rankCumplimiento"></ul>
-    </div>
-  </div>
-
-  <p class="footer-note" id="fuenteNote"></p>
-  </div>
-</div>
+  <footer id="fuente"></footer>
+</main>
+<div class="globo" id="globo"></div>
 
 <script src="data.js?v=20261127"></script>
 <script src="competencias.js?v=20261228"></script>
-<script src="charts.js?v=20261122"></script>
 <script src="zonas.js?v=20261122"></script>
 <script src="supabase.js?v=20261019"></script>
 <script src="vivo.js?v=20261221b"></script>
-<script src="app.js?v=20261223"></script>
+<script src="app.js?v=20270102"></script>
 </body>
 </html>

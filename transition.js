@@ -7,7 +7,7 @@
 //
 // Se carga como PRIMER hijo de <body> (no al final): así la cortina de
 // llegada tapa la página desde el primer pintado, mientras se descargan
-// data.js (~1,3 MB) y Chart.js. Si se cargara al final, durante esa espera se
+// data.js (~1,3 MB). Si se cargara al final, durante esa espera se
 // veía un instante el dashboard genérico sin tematizar. Todo lo que necesita
 // el DOM completo corre en DOMContentLoaded.
 (() => {

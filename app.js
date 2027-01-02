@@ -1,955 +1,676 @@
-// app.js — filtros de período y agregaciones sobre window.ALTAS_DATA
+// app.js — dashboard de altas (dashboard.html). Arma los totales sobre
+// window.ALTAS_DATA (data.js + los meses en vivo de vivo.js) y dibuja las
+// pantallas Altas, Zonas, Ranking, Equipo, Años y Perfil.
+//   ?miembro=<clave>  panel de un integrante: su color, su fondo y sus datos
+//                     (sin ?miembro= es el de Kevin: todo el equipo)
+//   #<pantalla>       altas | zonas | ranking | equipo | anios | perfil
 (() => {
   const DATA = window.ALTAS_DATA;
 
-  // ---------- Filtro por miembro (?miembro=) ----------
-  // Cada integrante del equipo mapea a uno o más "selector" de data.js.
-  // selectors: [] => todavía no tiene altas cargadas a su nombre -> pantalla S/D.
-  // "otros" agrupa a los selectores que no tienen tarjeta propia en el equipo
-  // (Emiliano, Mariano, Facundo, Alexis, Agustin Monte, Luana, Araceli,
-  // Giselle y Balbina). Desde informe_anual_drive_12.xlsx ya no quedan altas
-  // "sin selector asignado": cada una tiene su selector real.
-  // color: mismo acento que su tarjeta en index.html, para que el header de su
-  // dashboard se sienta "de esa persona" (el equipo sin filtrar usa KEVIN_COLOR).
-  // avatar/tortuga: mismas fotos que usa index.html (avatar circular chico
-  // y la foto "tortuga-*" grande) — se reusan acá como retrato del hero,
-  // así el dashboard de cada uno se siente realmente "suyo" y no un molde
-  // genérico con el nombre cambiado.
-  const MEMBER_MAP = {
-    agustin: { label: 'Agustín Márquez', selectors: ['Agustin'], color: '#5b2d78', avatar: 'images/agustin-marquez.jpg', tortuga: 'images/tortuga-agustin.jpg' },
-    agustina: { label: 'Agustina Castillo', selectors: ['Agustina'], color: '#cc2f2f', avatar: 'images/agustina-castillo.jpg', tortuga: 'images/tortuga-agustina.jpg' },
-    rafael: { label: 'Rafael Barberi', selectors: ['Rafael'], color: '#e2721f', avatar: 'images/rafael-barberi.jpg', tortuga: 'images/tortuga-rafael.jpg' },
-    gustavo: { label: 'Gustavo Sotelo', selectors: ['Gustavo'], color: '#4f8fc9', avatar: 'images/gustavo-sotelo.jpg', tortuga: 'images/tortuga-gustavo.jpg' },
-    albana: { label: 'Albana Pais', selectors: ['Albana'], color: '#d4a017', avatar: 'images/Albana-pais.jpeg', tortuga: 'images/tortuga-albana2.jpg' },
-    otros: { label: 'Otros', selectors: ['Emiliano', 'Mariano', 'Facundo', 'Alexis', 'Agustin Monte', 'Luana', 'Araceli', 'Giselle', 'Balbina'], color: '#a9714a', avatar: null, tortuga: 'images/muertos en el camino.jpg' },
+  // ---------- Integrantes ----------
+  // sels: "selector" de data.js que le corresponde (null = todo el equipo).
+  // Los colores de cada uno están en dashboard.css (.p-<clave>); "color" es el
+  // de su ficha y lo usa la transición de portal (transition.js).
+  // "Otros" agrupa a los que ya no están en el equipo.
+  const EX_EQUIPO = ['Emiliano', 'Mariano', 'Facundo', 'Alexis', 'Agustin Monte', 'Luana', 'Araceli', 'Giselle', 'Balbina'];
+  const EQUIPO = {
+    kevin: { nombre: 'Kevin', chapa: 'Kevin, equipo', sels: null, color: '#5c2430', cara: 'images/icono-kevin.png', tortuga: 'images/tortuga-kevin.jpg' },
+    agustina: { nombre: 'Agustina', sels: ['Agustina'], color: '#cc2f2f', cara: 'images/icono-agustina.png', tortuga: 'images/tortuga-agustina.jpg' },
+    rafael: { nombre: 'Rafael', sels: ['Rafael'], color: '#e2721f', cara: 'images/icono-rafael.png', tortuga: 'images/tortuga-rafael.jpg' },
+    gustavo: { nombre: 'Gustavo', sels: ['Gustavo'], color: '#4f8fc9', cara: 'images/icono-gustavo.png', tortuga: 'images/tortuga-gustavo.jpg' },
+    albana: { nombre: 'Albana', sels: ['Albana'], color: '#d4a017', cara: 'images/icono-albana.png', tortuga: 'images/tortuga-albana2.jpg' },
+    agustin: { nombre: 'Agustín', sels: ['Agustin'], color: '#5b2d78', cara: 'images/icono-agustin.png', tortuga: 'images/tortuga-agustin.jpg' },
+    otros: { nombre: 'Otros', sels: EX_EQUIPO, color: '#a9714a', cara: 'images/icono-otros.jpg', tortuga: 'images/muertos en el camino.jpg' },
   };
-  // Puesto de cada selector agrupado dentro de "Otros" (no tienen tarjeta
-  // propia en index.html, pero sí un puesto real dentro del equipo): se usa
-  // para armar los badges del hero de su dashboard (ver renderHeroBadges),
-  // tomados con el mismo criterio que Agustín/Agustina en el organigrama.
-  const OTROS_ROLES = {
-    Emiliano: { label: 'Emiliano Pravato', puesto: 'Capacitador' },
-    Mariano: { label: 'Mariano', puesto: 'Selector' },
-    Facundo: { label: 'Facundo', puesto: 'Selector' },
-    Alexis: { label: 'Alexis', puesto: 'Selector' },
-    'Agustin Monte': { label: 'Agustín Monte', puesto: 'Selector' },
-    Luana: { label: 'Luana', puesto: 'Selectora' },
-    Araceli: { label: 'Araceli', puesto: 'Selectora' },
-    Giselle: { label: 'Giselle', puesto: 'Selectora' },
-    Balbina: { label: 'Balbina', puesto: 'Selectora' },
+  // Sigue en el equipo pero ya no selecciona: no entra en las tarjetas de los demás.
+  const NO_SELECTOR = ['Agustin'];
+  const MARCAS = {
+    Sabores: { nombre: 'Sabores Express', icono: 'sabores' },
+    Extremas: { nombre: 'Hamburguesas Extremas', icono: 'extremas' },
   };
-  // Selectores que ya no forman parte del equipo: llevan una lápida junto
-  // al nombre en todos lados (rankings, insignias de "Otros", resumen).
-  const EX_EQUIPO = new Set(['Alexis', 'Agustin Monte', 'Luana', 'Araceli', 'Giselle', 'Balbina', 'Emiliano', 'Facundo', 'Mariano']);
-  window.EX_EQUIPO = EX_EQUIPO;
-  function nombreSel(n, label) {
-    const txt = label || n;
-    return EX_EQUIPO.has(n) ? `<span class="ex-equipo" title="Ya no forma parte del equipo">🪦 ${txt}</span>` : txt;
-  }
-  const KEVIN_COLOR = '#5c2430';
-  // Panel sin filtrar (sin ?miembro=): también es "de alguien" — Kevin.
-  const KEVIN = { label: 'Kevin García', color: KEVIN_COLOR, avatar: 'images/kevin-garcia.jpg', tortuga: 'images/tortuga-kevin.jpg' };
+  // Cumplimiento de 2024 y 2025: solo el promedio anual del equipo (no hay
+  // detalle por mes ni por selector). Se usa si el período cae entero en ese año.
+  const CUMPL_ANUAL = { 2024: 0.76, 2025: 0.82 };
+  const DETALLE_DESDE = 'dic 2026'; // demora, plazos y rechazos
 
-  const MIEMBRO_KEY = new URLSearchParams(location.search).get('miembro');
-  const member = MIEMBRO_KEY ? MEMBER_MAP[MIEMBRO_KEY] : null;
-  const memberSelectorSet = member ? new Set(member.selectors) : null;
-
-  // Tematiza el header con el color de la persona (equipo completo = color de Kevin).
-  function darken(hex, factor) {
-    const n = parseInt(hex.slice(1), 16);
-    const r = Math.round(((n >> 16) & 255) * factor);
-    const g = Math.round(((n >> 8) & 255) * factor);
-    const b = Math.round((n & 255) * factor);
-    return `rgb(${r},${g},${b})`;
-  }
-  function tint(hex, amount) {
-    const n = parseInt(hex.slice(1), 16);
-    const mix = (c) => Math.round(c + (255 - c) * amount);
-    return `rgb(${mix((n >> 16) & 255)},${mix((n >> 8) & 255)},${mix(n & 255)})`;
-  }
-  (function themeHero() {
-    const hero = document.querySelector('.hero');
-    if (!hero) return;
-    const person = member || KEVIN;
-    hero.style.background = `linear-gradient(135deg, ${person.color}, ${darken(person.color, 0.6)})`;
-    hero.dataset.color = person.color; // lo usa transition.js para el portal de vuelta
-    // --theme: acento de la persona para el resto de la hoja (títulos de
-    // sección, chip activo, íconos de KPI, su fila en los rankings).
-    document.documentElement.style.setProperty('--theme', person.color);
-    if (person.tortuga) hero.style.setProperty('--tortuga-bg', `url('${person.tortuga}')`);
-    const avatarEl = document.getElementById('heroAvatar');
-    if (avatarEl && person.avatar) {
-      avatarEl.src = person.avatar;
-      avatarEl.alt = person.label;
-    }
-  })();
-
-  // ---------- Perfil de competencias (radar con el promedio) ----------
-  const conComa = (n) => String(n).replace('.', ',');
-  // Competencias que comparten la nota v: "Innovación y Creatividad"
-  function competenciasCon(cats, notas, v) {
-    const l = cats.filter((_, i) => notas[i] === v).map(c => c.label);
-    return l.length > 1 ? `${l.slice(0, -1).join(', ')} y ${l[l.length - 1]}` : l[0];
-  }
-  // Resumen armado con los números de cada persona.
-  function buildResumenCompetencias(nombreCorto, cats, notas, general) {
-    const max = Math.max(...notas), min = Math.min(...notas);
-    const perfil = max - min <= 2.5 ? 'un perfil bastante parejo' : 'un perfil con matices bien marcados';
-    return `${nombreCorto} presenta ${perfil} entre sus diez competencias, con un promedio general de ${conComa(general)}/10. `
-      + `Se destaca en ${competenciasCon(cats, notas, max).toLowerCase()} (${conComa(max)}/10) y tiene más margen para seguir creciendo en ${competenciasCon(cats, notas, min).toLowerCase()} (${conComa(min)}/10).`;
-  }
-
-  // Se muestra en el dashboard de cualquier integrante con entrada en
-  // COMPETENCIAS_DATA (competencias.js) — sin ?miembro= se usa 'kevin' (el
-  // panel general es "el suyo", mismo criterio que themeHero más arriba).
-  // No depende del período elegido en el toolbar, así que se arma una sola vez.
-  function renderCompetencias() {
-    const section = document.getElementById('competenciasSection');
-    if (!section) return;
-    const compKey = MIEMBRO_KEY || 'kevin';
-    const comp = window.COMPETENCIAS_DATA && window.COMPETENCIAS_DATA[compKey];
-    if (!comp) { section.style.display = 'none'; return; }
-    section.style.display = '';
-
-    // Solo se muestra el promedio de sus evaluaciones (competencias.js).
-    const cats = window.COMPETENCIAS_CATEGORIAS;
-    const notas = window.COMPETENCIAS_PROMEDIO(compKey);
-    const max = Math.max(...notas), min = Math.min(...notas);
-    document.getElementById('competenciasNombre').textContent = `Perfil de competencias — ${comp.nombre}`;
-    Charts.radar('chartCompetencias', cats.map(c => c.label), [{ label: 'Promedio', data: notas, color: member ? member.color : KEVIN_COLOR }]);
-    document.getElementById('compTop').textContent = `${competenciasCon(cats, notas, max)} · ${conComa(max)}/10`;
-    document.getElementById('compWeak').textContent = `${competenciasCon(cats, notas, min)} · ${conComa(min)}/10`;
-    document.getElementById('compSummary').textContent = buildResumenCompetencias(comp.nombre.split(' ')[0], cats, notas, window.COMPETENCIAS_GENERAL(compKey));
-  }
-  renderCompetencias();
-
-  // Paleta del informe: en la vista de un integrante (o "Otros"), todos los
-  // gráficos "agregados" (no desglosados por selector) usan tonos de su
-  // propio color en vez de la paleta azul/gris genérica, para que todo el
-  // informe se sienta "de esa persona". El panel general también es "de
-  // alguien" (Kevin) y ahora usa su color con el mismo criterio en vez de
-  // reservarlo solo para el header. Los widgets que sí necesitan distinguir
-  // selectores entre sí (los 3 rankings) NO
-  // pasan por col() — usan colorFor(selector), así que siguen multicolor
-  // sin importar este THEME.
-  const THEME = {
-    base: member ? member.color : KEVIN_COLOR,
-    light: tint(member ? member.color : KEVIN_COLOR, 0.45),
-    lighter: tint(member ? member.color : KEVIN_COLOR, 0.75),
-  };
-  function col(key) {
-    if (key === 'blueLight') return THEME.light;
-    if (key === 'grey') return THEME.lighter;
-    return THEME.base; // blue, purple, green, navy...
-  }
-
-  // Se rearma cuando llegan los meses en vivo de El Dojo (vivo.js: cumplimiento desde
-  // nov 2026, altas desde dic 2026).
-  const VIVO = window.DatosVivos ? window.DatosVivos.estado : { cumpl: false, altas: false };
-  let ALTAS, CUMPL, CUMPL_MONTHS = [], ALL_MONTHS = [], YEARS = [];
-  function aplicarDatos() {
-    const set = member && member.selectors.length ? new Set(member.selectors) : null;
-    ALTAS = set ? DATA.altas.filter(r => set.has(r.selector)) : member ? [] : DATA.altas;
-    CUMPL = set ? DATA.cumplimiento.filter(r => set.has(r.selector)) : member ? [] : DATA.cumplimiento;
-    CUMPL_MONTHS = [...new Set(CUMPL.map(r => r.mes))].sort();
-    // Meses del período: los de las altas y los del cumplimiento (el mes en curso puede
-    // tener vacantes antes de la primera alta), así "Mes actual" es el mes donde vamos.
-    ALL_MONTHS = [...new Set(ALTAS.map(r => r.mes).concat(CUMPL_MONTHS))].sort();
-    YEARS = [...new Set(ALL_MONTHS.map(m => m.slice(0, 4)))];
-  }
-  aplicarDatos();
-
-  // Cumplimiento de 2024 y 2025: solo el promedio anual del equipo (no hay detalle por
-  // mes ni por selector). Se usa cuando el período cae entero en uno de esos años.
-  const CUMPL_ANUAL = { '2024': 0.76, '2025': 0.82 };
-  function cumplAnual(months) {
-    if (member || !months.length) return null;
-    const y = months[0].slice(0, 4);
-    if (!(y in CUMPL_ANUAL) || months.some(m => !m.startsWith(y + '-'))) return null;
-    if (CUMPL_MONTHS.some(m => months.includes(m))) return null;
-    return { anio: y, pct: CUMPL_ANUAL[y] };
-  }
-
-  // Mapa de zonas: es contexto general del equipo, así que solo se muestra
-  // en el panel sin filtrar (Kevin). En la vista de un integrante se oculta
-  // junto con su section-label para no ocupar espacio con algo que no aplica
-  // a su propio informe.
-  if (member) {
-    const zonaLabel = document.getElementById('zonaSectionLabel');
-    const zonaCard = document.getElementById('zonaMapCard');
-    if (zonaLabel) zonaLabel.style.display = 'none';
-    if (zonaCard) zonaCard.style.display = 'none';
-    // Piccola tampoco: no tiene selector, así que no es de nadie del equipo.
-    for (const id of ['piccolaSectionLabel', 'piccolaCard']) {
-      const el = document.getElementById(id);
-      if (el) el.style.display = 'none';
-    }
-  }
-
-  if (member) {
-    const breadcrumb = document.getElementById('heroBreadcrumb');
-    const title = document.getElementById('heroTitle');
-    const subtitle = document.getElementById('heroSubtitle');
-    if (breadcrumb) breadcrumb.textContent = `Selección · Equipo · ${member.label}`;
-    if (title) title.textContent = `Resultados — ${member.label}`;
-    if (subtitle) subtitle.textContent = member.label === 'Otros'
-      ? 'Altas, demora y cumplimiento agrupados de los selectores sin tarjeta propia en el equipo.'
-      : `Altas, demora y cumplimiento de ${member.label}.`;
-  }
-
-  // Sin ninguna alta ni cumplimiento cargado a su nombre -> pantalla S/D en vez de dashboard vacío.
-  if (member && ALTAS.length === 0 && CUMPL.length === 0) {
-    document.getElementById('mainContent').style.display = 'none';
-    const sd = document.getElementById('sdState');
-    document.getElementById('sdMessage').textContent =
-      `Todavía no hay altas ni cumplimiento cargados a nombre de ${member.label}. En cuanto se registren datos, los gráficos van a aparecer acá automáticamente.`;
-    sd.style.display = 'block';
-    return; // no hace falta inicializar el resto del dashboard
-  }
-
-  const MES_ABBR = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
-  const monthLabel = (m) => {
-    const [y, mm] = m.split('-');
-    return `${MES_ABBR[parseInt(mm, 10) - 1]} ${y.slice(2)}`;
+  const PANTALLAS = {
+    altas: { nombre: 'Altas', icono: '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM10 20v-6h4v6"/>' },
+    zonas: { nombre: 'Zonas', icono: '<path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>' },
+    ranking: { nombre: 'Ranking', icono: '<path d="M4 17l5-6 4 4 7-9M15 6h5v5"/>' },
+    equipo: { nombre: 'Equipo', icono: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5a6 6 0 0 1 3 5.5"/>' },
+    anios: { nombre: 'Años', icono: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>' },
+    perfil: { nombre: 'Perfil', icono: null }, // lleva la cara del integrante
   };
 
-  // Colores fijos por selector (no por orden de aparición): así el color de
-  // Agustín/Agustina en "Presentismo", "Cumplimiento", etc. es
-  // siempre el mismo que el de su propia tarjeta/dashboard, en cualquier
-  // página donde aparezcan (Kevin, Otros...).
-  const SELECTOR_COLORS = {
-    Agustin: '#5b2d78',
-    Agustina: '#cc2f2f',
-    Rafael: '#e2721f',
-    Gustavo: '#4f8fc9',
-    Seleccion: '#0f1c3f',
-    Facundo: '#3fbf7f',
-    Mariano: '#f0a94c',
-    Emiliano: '#06b6d4',
-  };
-  const PALETTE = ['#7c5cf0', '#4c7cf0', '#e05263', '#3fbf7f', '#f0a94c', '#06b6d4', '#c74fb0', '#0f1c3f'];
-  function colorFor(selector) {
-    if (!SELECTOR_COLORS[selector]) {
-      const used = Object.keys(SELECTOR_COLORS).length;
-      SELECTOR_COLORS[selector] = PALETTE[used % PALETTE.length];
-    }
-    return SELECTOR_COLORS[selector];
-  }
+  // ---------- Estado ----------
+  let quien = 'kevin';
+  let pantalla = 'altas';
+  let periodo = '12'; // '1' | '3' | '6' | '12' | '<año>' | 'todo' | 'elegir'
+  let elegidos = new Set(); // meses de "Elegir meses"
+  let D; // totales (ver armarTotales)
+  let vivoListo = false;
+  let tocoPeriodo = false; // eligió un período a mano: no se lo cambia al llegar los datos en vivo
 
-  // Medalla + color acorde al puesto, usada en los 3 rankings de "Por
-  // selector"/"Cumplimiento de selección" (y en las insignias del hero).
-  const MEDAL_COLORS = ['#b8860b', '#6b7280', '#b5651d']; // oro, plata, bronce
-  function medal(i) { return i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`; }
-  function medalColor(i) { return MEDAL_COLORS[i] || null; }
-  function rankIdxHtml(i) {
-    const cls = medalColor(i) ? 'idx idx--medal' : 'idx';
-    return `<span class="${cls}">${medal(i)}</span>`;
-  }
-  function rankColorCss(i) {
-    const c = medalColor(i);
-    return c ? `color:${c};` : '';
-  }
+  // ---------- Utilidades ----------
+  const $ = (id) => document.getElementById(id);
+  const MES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  const capital = (s) => s.toLowerCase().replace(/(^|[\s(.])\p{L}/gu, (c) => c.toUpperCase());
+  const mesTxt = (m) => `${MES[+m.slice(5) - 1]} ${m.slice(2, 4)}`;
+  const inicial = (m) => MES[+m.slice(5) - 1][0];
+  const ent = (n) => Math.round(n).toLocaleString('es-AR');
+  const dec = (n, d = 1) => n.toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
+  // Clampeado a 100%: algunas filas de la planilla tienen más enviados que vacantes.
+  const pct = (n, d) => (d > 0 ? Math.min(1, n / d) : 0);
+  const pctTxt = (x) => `${dec(x * 100)}%`;
+  const sumar = (filas, campo) => filas.reduce((a, r) => a + r[campo], 0);
+  const sinRepetir = (a) => [...new Set(a)];
+  const anioDe = (m) => m.slice(0, 4);
 
-  // ---------- Mapa de zonas (solo panel general de Kevin) ----------
-  // Qué zona es cada local: zonas.js (lo comparte con el mapa 3D de la azotea).
-  const zonaFor = (local) => window.ZONAS.zonaFor(local);
-  const ZONA_INFO = {
-    norte: { label: 'Zona Norte', pathClass: 'zona-norte', svgId: 'zonaSvgNorte' },
-    oeste: { label: 'Zona Oeste', pathClass: 'zona-oeste', svgId: 'zonaSvgOeste' },
-    sur: { label: 'Zona Sur', pathClass: 'zona-sur', svgId: 'zonaSvgSur' },
-    capital: { label: 'Capital Federal', pathClass: 'zona-capital', svgId: 'zonaSvgCapital' },
-    otros: { label: 'Otros (fuera de zona)', pathClass: null, svgId: null },
-  };
-  // Mapa de calor: rojo más intenso = más altas, más pálido = menos. La
-  // escala se recalcula en cada render() contra el mín/máx de las 4 zonas
-  // del período activo (no incluye "Otros", que no tiene forma en el mapa
-  // y se mantiene gris neutro en la leyenda, como categoría aparte).
-  const ZONA_HEAT_LIGHT = { r: 0xfd, g: 0xe4, b: 0xe1 }; // rosado pálido
-  const ZONA_HEAT_DARK = { r: 0x7f, g: 0x1d, b: 0x1d };  // rojo intenso
-  const ZONA_OTROS_COLOR = '#94a3b8';
-  function heatColor(value, min, max) {
-    const t = max > min ? (value - min) / (max - min) : (max > 0 ? 1 : 0);
-    const r = Math.round(ZONA_HEAT_LIGHT.r + (ZONA_HEAT_DARK.r - ZONA_HEAT_LIGHT.r) * t);
-    const g = Math.round(ZONA_HEAT_LIGHT.g + (ZONA_HEAT_DARK.g - ZONA_HEAT_LIGHT.g) * t);
-    const b = Math.round(ZONA_HEAT_LIGHT.b + (ZONA_HEAT_DARK.b - ZONA_HEAT_LIGHT.b) * t);
-    return `rgb(${r},${g},${b})`;
-  }
-  function renderZonas(altasF) {
-    if (member) return; // sección oculta para vistas por integrante
-    const legend = document.getElementById('zonaLegend');
-    if (!legend) return;
-    const counts = { norte: 0, oeste: 0, sur: 0, capital: 0, otros: 0 };
-    const conLocal = altasF.filter(r => r.local); // ene/feb 2024 vienen sin local
-    for (const r of conLocal) counts[zonaFor(r.local)]++;
-    const total = conLocal.length;
+  const miembro = () => EQUIPO[quien];
+  const general = () => !miembro().sels;
+  const esMio = (sel) => general() || miembro().sels.includes(sel);
+  const soyYo = (sel) => !general() && miembro().sels.includes(sel);
+  const mios = (filas) => (general() ? filas : filas.filter((r) => esMio(r.sel)));
+  const enMeses = (filas, meses) => { const s = new Set(meses); return filas.filter((r) => s.has(r.mes)); };
 
-    const zonaKeys = ['norte', 'oeste', 'sur', 'capital'];
-    const zonaVals = zonaKeys.map(z => counts[z]);
-    const minVal = Math.min(...zonaVals);
-    const maxVal = Math.max(...zonaVals);
-    const zonaColors = {};
-    zonaKeys.forEach(z => {
-      const c = heatColor(counts[z], minVal, maxVal);
-      zonaColors[z] = c;
-      const path = document.querySelector('.' + ZONA_INFO[z].pathClass);
-      if (path) path.style.fill = c;
-      const el = document.getElementById(ZONA_INFO[z].svgId);
-      if (el) el.textContent = total ? `${fmtInt(counts[z])} altas` : 'sin datos';
-    });
-    zonaColors.otros = ZONA_OTROS_COLOR;
+  const claveDe = (sel) => Object.keys(EQUIPO).find((k) => k !== 'otros' && EQUIPO[k].sels && EQUIPO[k].sels.includes(sel));
+  const nombreDe = (sel) => (claveDe(sel) ? EQUIPO[claveDe(sel)].nombre : sel);
+  const paleta = (sel) => `pal p-${claveDe(sel) || (quien === 'otros' && soyYo(sel) ? 'otros' : 'gris')}`;
+  const cara = (sel, clase) => (claveDe(sel)
+    ? `<img class="cara ${clase}" src="${EQUIPO[claveDe(sel)].cara}" alt="">`
+    : `<span class="cara ${clase}">${esc(sel[0])}</span>`);
 
-    legend.innerHTML = ['norte', 'oeste', 'sur', 'capital', 'otros'].map(z => {
-      const info = ZONA_INFO[z];
-      return `
-        <li class="${z === 'otros' ? 'otros' : ''}"><span><span class="dot" style="background:${zonaColors[z]}"></span>${info.label}</span><span>${fmtInt(counts[z])} · ${fmtPct(pct(counts[z], total))}</span></li>`;
-    }).join('');
-  }
-
-  // Meses de cumplimiento a usar para un período seleccionado: intersección
-  // con los meses que realmente tienen datos de cumplimiento cargados: si el
-  // filtro de altas no tiene equivalente en cumplimiento, se muestra el rango
-  // completo disponible en vez de quedar vacío.
-  function activeCumMonths(months) {
-    const monthSet = new Set(months);
-    const cumMonths = CUMPL_MONTHS.filter(m => monthSet.has(m));
-    return cumMonths.length ? cumMonths : CUMPL_MONTHS;
-  }
-
-  let periodType = '12';
-  let customSelected = new Set();
-
-  function activeMonths() {
-    if (periodType === 'historico') return ALL_MONTHS;
-    if (periodType === 'custom') return ALL_MONTHS.filter(m => customSelected.has(m)).sort();
-    if (periodType.startsWith('anio:')) return ALL_MONTHS.filter(m => m.startsWith(periodType.slice(5) + '-'));
-    const n = parseInt(periodType, 10);
-    return ALL_MONTHS.slice(-n);
-  }
-
-  // ---------- Aggregation helpers ----------
-  function groupCount(rows, keyFn) {
-    const map = new Map();
-    for (const r of rows) {
-      const k = keyFn(r);
-      map.set(k, (map.get(k) || 0) + 1);
-    }
-    return map;
-  }
-
-  // Clampeado a 100%: algunas filas de la planilla fuente tienen "enviados" >
-  // "total" por errores de carga (p. ej. Agustina, jul-2026, semana 1: total=3
-  // cuando debería ser mayor). Un cumplimiento no puede superar el 100%.
-  function pct(n, d) { return d > 0 ? Math.min(1, n / d) : 0; }
-  function fmtPct(x) { return (x * 100).toFixed(1) + '%'; }
-  function fmtInt(x) { return x.toLocaleString('es-AR'); }
-  function fmtDias(x) { return x.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' d'; }
-  // Promedio de demora (días hábiles) de un grupo de altas con dato.
-  function demoraProm(rows) { return rows.length ? round1(rows.reduce((a, r) => a + r.demora, 0) / rows.length) : 0; }
-  function round1(x) { return Math.round(x * 10) / 10; } // 1 decimal para valores que Chart.js grafica/muestra en tooltip
-
-  // ---------- Render ----------
-  function render() {
-    const months = activeMonths();
-    const monthSet = new Set(months);
-    const altasF = ALTAS.filter(r => monthSet.has(r.mes));
-    // Para el ranking de volumen (insignias del hero) y "Presentismo por selector": si hay un
-    // integrante filtrado, esos dos widgets igual se calculan sobre TODO el
-    // equipo (no solo sus selectores), para que se vea dónde queda parado
-    // respecto al resto en vez de un ranking de una sola fila.
-    const allAltasF = member ? DATA.altas.filter(r => monthSet.has(r.mes)) : altasF;
-
-    renderZonas(altasF);
-    renderKpis(altasF, months);
-    renderAltasMes(months, altasF);
-    renderTops(altasF);
-    renderPiccola(months);
-    const { rankVolumen, rankDemora } = renderPorSelector(months, altasF, allAltasF);
-    const rankCumplimiento = renderCumplimiento(months);
-    renderHeroBadges(rankVolumen, rankDemora, rankCumplimiento);
-
-    document.getElementById('fuenteNote').textContent = 'Fuente: ' + DATA.fuente
-      + (VIVO.altas ? ` · desde ${monthLabel(VIVO.ALTAS_DESDE)}: altas en vivo de El Dojo (vacantes en COMUNICADO)` : '');
-  }
-
-  // Insignias del hero: en qué puesto queda el integrante (dentro de todo el
-  // equipo) en cada uno de los tres rankings. Solo tiene sentido para un
-  // selector individual real (no el panel de Kevin ni el grupo "Otros",
-  // que mezcla varios selectores sin un puesto propio único).
-  function renderHeroBadges(rankVolumen, rankDemora, rankCumplimiento) {
-    const el = document.getElementById('heroBadges');
-    if (!el) return;
-    // medal() está definido más arriba (se reusa en los rankings de "Por selector").
-    // Grupo con más de un selector (p. ej. "Otros"): no tiene un puesto único
-    // en el ranking general, pero cada selector adentro sí tiene el suyo —
-    // se muestra su puesto en el equipo + el lugar que ocupa en cada uno de
-    // los tres rankings, con el mismo criterio (medal/#N) que un selector
-    // individual más abajo.
-    if (member && member.selectors.length > 1) {
-      const findRank = (arr, name) => arr.findIndex(([n]) => n === name);
-      el.innerHTML = member.selectors
-        .map(s => {
-          const role = OTROS_ROLES[s];
-          if (!role) return null;
-          const ranks = [
-            ['demora', findRank(rankDemora, s)],
-            ['cumplimiento', findRank(rankCumplimiento, s)],
-          ]
-            .filter(([, i]) => i > -1)
-            .map(([label, i]) => `${medal(i)} ${label}`);
-          const rankText = ranks.length ? ` — ${ranks.join(' · ')}` : '';
-          return `${nombreSel(s, role.label)} · ${role.puesto}${rankText}`;
-        })
-        .filter(Boolean)
-        .map((t, i) => `<span class="hero-badge" style="--i:${i}">${t}</span>`)
-        .join('');
-      return;
-    }
-    if (!member || member.selectors.length !== 1) { el.innerHTML = ''; return; }
-    const findMine = (arr) => arr.findIndex(([n]) => memberSelectorSet.has(n));
-    const items = [
-      ['demora', findMine(rankDemora)],
-      ['cumplimiento', findMine(rankCumplimiento)],
-    ];
-    el.innerHTML = items
-      .filter(([, i]) => i > -1)
-      .map(([label, i], n) => `<span class="hero-badge" style="--i:${n}">${medal(i)} en ${label}</span>`)
-      .join('');
-  }
-
-  // Íconos de las tarjetas KPI (trazo simple, toman el color --theme).
-  const KPI_ICONS = {
-    altas: '<circle cx="9" cy="8" r="4"/><path d="M15 20a6 6 0 0 0-12 0"/><path d="M19 8v6M16 11h6"/>',
-    demora: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
-    sabores: '<path d="M4 10v10h16V10"/><path d="M3 10l2-6h14l2 6z"/><path d="M10 20v-5h4v5"/>',
-    extremas: '<path d="M4 11a8 6 0 0 1 16 0z"/><path d="M3 14.5h18"/><path d="M4 17.5h16a2 2 0 0 1-2 2.5H6a2 2 0 0 1-2-2.5z"/>',
-    cumplimiento: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>',
-  };
-  // Mini tendencia mensual dentro de cada KPI (mismos datos del período).
-  let sparkSeq = 0;
-  function sparkline(vals) {
-    if (vals.length < 2) return '';
-    const w = 200, h = 36;
-    const min = Math.min(...vals), max = Math.max(...vals);
-    const span = max - min || 1;
-    const pts = vals.map((v, i) => [i / (vals.length - 1) * w, h - 3 - (v - min) / span * (h - 8)]);
-    const d = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('');
-    const gid = `kpiSpark${++sparkSeq}`;
-    return `<svg class="kpi-spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
-      <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${THEME.base}" stop-opacity=".3"/><stop offset="1" stop-color="${THEME.base}" stop-opacity="0"/></linearGradient></defs>
-      <path class="kpi-spark-area" d="${d}L${w},${h}L0,${h}Z" fill="url(#${gid})"/>
-      <path class="kpi-spark-line" d="${d}" pathLength="1" fill="none" stroke="${THEME.base}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-    </svg>`;
-  }
-  // Contador animado: arranca desde el valor que mostraba antes (o 0) y
-  // termina exactamente en el valor real, con el mismo formato.
-  const kpiPrev = {};
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function countUp(el, key, to, fmt) {
-    const from = kpiPrev[key] != null ? kpiPrev[key] : 0;
-    kpiPrev[key] = to;
-    if (reduceMotion || from === to) { el.textContent = fmt(to); return; }
-    const t0 = performance.now(), dur = 900;
-    const step = (t) => {
-      const k = Math.min(1, (t - t0) / dur);
-      const e = 1 - Math.pow(1 - k, 3);
-      const v = from + (to - from) * e;
-      el.textContent = fmt(k < 1 ? (Number.isInteger(to) ? Math.round(v) : v) : to);
-      if (k < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  }
-
-  function renderKpis(altasF, months) {
-    const total = altasF.length;
-    // Demora: días hábiles de apertura de la vacante a primer día (dato del
-    // portal, desde dic 2026). Las altas sin dato (historial del Excel) no cuentan.
-    const conDemora = altasF.filter(r => r.demora != null);
-    const sabores = altasF.filter(r => r.marca === 'Sabores').length;
-    const extremas = altasF.filter(r => r.marca === 'Extremas').length;
-
-    // Antes usaba CUMPL entero sin filtrar por período: el KPI quedaba fijo
-    // sin importar el filtro de meses elegido. Ahora usa el mismo rango de
-    // meses (con el mismo fallback) que el ranking de abajo (renderCumplimiento).
-    const anual = cumplAnual(months);
-    const cumMonths = anual ? [] : activeCumMonths(months);
-    const cumplRows = CUMPL.filter(r => cumMonths.includes(r.mes));
-    const totalEnv = cumplRows.reduce((a, r) => a + (r.enviados || 0), 0);
-    const totalVac = cumplRows.reduce((a, r) => a + (r.total || 0), 0);
-    const cumplProm = anual ? anual.pct : pct(totalEnv, totalVac);
-
-    // Tendencia mes a mes de cada KPI, para la mini línea de la tarjeta.
-    const porMes = (fn) => months.map(m => fn(altasF.filter(r => r.mes === m)));
-    const trendAltas = porMes(rows => rows.length);
-    const trendDemora = months
-      .map(m => altasF.filter(r => r.mes === m && r.demora != null))
-      .filter(rows => rows.length)
-      .map(demoraProm);
-    const trendSabores = porMes(rows => rows.filter(r => r.marca === 'Sabores').length);
-    const trendExtremas = porMes(rows => rows.filter(r => r.marca === 'Extremas').length);
-    const trendCumpl = cumMonths.map(m => {
-      const rows = cumplRows.filter(r => r.mes === m);
-      return pct(rows.reduce((a, r) => a + (r.enviados || 0), 0), rows.reduce((a, r) => a + (r.total || 0), 0));
-    });
-
-    // Peso del último mes en el período: cuánto mueve el total (p. ej. un mes
-    // con pocas altas o vacantes casi no cambia el promedio del año).
-    const ultMes = months[months.length - 1];
-    const subAltas = months.length > 1 && total
-      ? `${monthLabel(ultMes)} es el ${pctEntero(altasF.filter(r => r.mes === ultMes).length, total)} del total` : '';
-    const ultCum = cumMonths[cumMonths.length - 1];
-    const vacUlt = cumplRows.filter(r => r.mes === ultCum).reduce((a, r) => a + (r.total || 0), 0);
-    const subCumpl = anual ? `Promedio anual ${anual.anio} · sin detalle por mes`
-      : cumMonths.length > 1 && totalVac
-      ? `${monthLabel(ultCum)} es el ${pctEntero(vacUlt, totalVac)} de las vacantes` : 'Enviados / vacantes totales';
-    // Sin dato de demora en el período (meses del Excel anual): S/D, no 0.
-    const fmtDem = (x) => (conDemora.length ? fmtDias(x) : 'S/D');
-
-    // Mismo período del año anterior (solo si esos meses tienen datos).
-    const prevMonths = months.map(m => `${Number(m.slice(0, 4)) - 1}${m.slice(4)}`);
-    const prevOk = prevMonths.length && prevMonths.every(m => ALL_MONTHS.includes(m));
-    const prevRows = prevOk ? ALTAS.filter(r => prevMonths.includes(r.mes)) : [];
-    const prevLbl = prevMonths.length === 1 ? monthLabel(prevMonths[0])
-      : `${monthLabel(prevMonths[0])}–${monthLabel(prevMonths[prevMonths.length - 1])}`;
-    const vsAnt = (act, ant) => {
-      if (!prevOk || !ant) return '';
-      const v = (act - ant) / ant * 100;
-      return `${v >= 0 ? '▲ +' : '▼ '}${v.toFixed(1).replace('.', ',')}% vs ${prevLbl} (${fmtInt(ant)})`;
-    };
-    const prevSab = prevRows.filter(r => r.marca === 'Sabores').length;
-    const prevExt = prevRows.filter(r => r.marca === 'Extremas').length;
-
-    const kpis = [
-      { key: 'altas', label: 'ALTAS TOTALES', num: total, fmt: fmtInt, sub: vsAnt(total, prevRows.length) || subAltas, cls: 'c-blue', trend: trendAltas },
-      { key: 'demora', label: 'DEMORA PROMEDIO', num: demoraProm(conDemora), fmt: fmtDem, sub: conDemora.length ? `Días hábiles de apertura a primer día · ${fmtInt(conDemora.length)} altas` : 'Sin dato de demora en el período (desde dic 2026)', cls: 'c-green', trend: trendDemora },
-      { key: 'sabores', label: 'SABORES EXPRESS', num: sabores, fmt: fmtInt, sub: [`${fmtPct(pct(sabores, total))} del total`, vsAnt(sabores, prevSab)].filter(Boolean).join(' · '), cls: 'c-blue', trend: trendSabores },
-      { key: 'extremas', label: 'HAMBURGUESAS EXTREMAS', num: extremas, fmt: fmtInt, sub: [`${fmtPct(pct(extremas, total))} del total`, vsAnt(extremas, prevExt)].filter(Boolean).join(' · '), cls: 'c-blue', trend: trendExtremas },
-      { key: 'cumplimiento', label: 'CUMPLIMIENTO PROMEDIO', num: cumplProm, fmt: fmtPct, sub: subCumpl, cls: 'c-purple', trend: trendCumpl },
-    ];
-
-    // Las 5 tarjetas comparten el color de THEME (en vez de azul/verde/violeta
-    // genéricos) para que el panel se sienta "de esa persona" — Kevin
-    // incluido, con el suyo.
-    const kpisEl = document.getElementById('kpis');
-    kpisEl.innerHTML = kpis.map((k, i) => `
-      <div class="kpi ${k.cls}" style="border-top-color:${THEME.base};--i:${i}">
-        <div class="kpi-head">
-          <span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${KPI_ICONS[k.key]}</svg></span>
-          <div class="label">${k.label}</div>
-        </div>
-        <div class="value">${k.fmt(k.num)}</div>
-        <div class="sub">${k.sub}</div>
-        ${sparkline(k.trend)}
-      </div>`).join('');
-    kpisEl.querySelectorAll('.kpi .value').forEach((el, i) => countUp(el, kpis[i].key, kpis[i].num, kpis[i].fmt));
-  }
-
-  // % entero para leer rápido ("6%"); lo que no llega a 1% queda "<1%"
-  function pctEntero(n, tot) {
-    if (!tot || !n) return '0%';
-    const v = n / tot * 100;
-    return v < 1 ? '<1%' : Math.round(v) + '%';
-  }
-
-  function renderAltasMes(months, altasF) {
-    const counts = groupCount(altasF, r => r.mes);
-    const data = months.map(m => counts.get(m) || 0);
-    const tot = data.reduce((a, n) => a + n, 0);
-    Charts.line('chartAltasMes', months.map(monthLabel), data, { color: col('blue'),
-      afterLabel: (i) => tot ? ` Es el ${pctEntero(data[i], tot)} de las altas del período` : '' });
-  }
-
-  function topN(rows, keyFn, n = 5) {
-    const map = groupCount(rows, keyFn);
-    map.delete(''); // altas sin zonal/local asignado (2024 y ene-abr 2025) no cuentan como uno más
-    return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, n);
-  }
-
-  function renderTops(altasF) {
-    const sab = altasF.filter(r => r.marca === 'Sabores');
-    const ext = altasF.filter(r => r.marca === 'Extremas');
-
-    const tz1 = topN(sab, r => r.zonal);
-    const tz2 = topN(ext, r => r.zonal);
-    const tl1 = topN(sab, r => r.local);
-    const tl2 = topN(ext, r => r.local);
-
-    Charts.horizontalBar('chartTopZonalSabores', tz1.map(x => x[0]), tz1.map(x => x[1]), col('blue'));
-    Charts.horizontalBar('chartTopZonalExtremas', tz2.map(x => x[0]), tz2.map(x => x[1]), col('blueLight'));
-    Charts.horizontalBar('chartTopLocalSabores', tl1.map(x => x[0]), tl1.map(x => x[1]), col('blue'));
-    Charts.horizontalBar('chartTopLocalExtremas', tl2.map(x => x[0]), tl2.map(x => x[1]), col('blueLight'));
-  }
-
-  // ---------- Comparación por año ----------
-  // Años completos (no depende del período): una línea por año en Ene–Dic y
-  // una tabla de totales. La variación compara solo los mismos meses del año
-  // anterior, para que un año en curso (p. ej. 2026 hasta octubre) no se
-  // compare contra 12 meses. Sin color de "bien/mal": más altas no es mejor.
-  function renderAnios() {
-    const tabla = document.getElementById('aniosTabla');
-    if (!tabla) return;
-    const porAnio = new Map(YEARS.map(y => [y, ALTAS.filter(r => r.mes.startsWith(y + '-'))]));
-    const mesesDe = (y) => [...new Set(porAnio.get(y).map(r => r.mes.slice(5)))].sort();
-    const rangoMeses = (mm) => mm.length === 12 ? '12 meses'
-      : `${MES_ABBR[+mm[0] - 1]}–${MES_ABBR[+mm[mm.length - 1] - 1]}`;
-
-    // Gráfico: el año más nuevo con el color de la persona, los anteriores
-    // más claros y el más viejo punteado.
-    const n = YEARS.length;
-    const datasets = YEARS.map((y, i) => {
-      const counts = groupCount(porAnio.get(y), r => r.mes.slice(5));
-      const back = n - 1 - i; // 0 = año más nuevo
-      return {
-        label: y,
-        data: MES_ABBR.map((_, k) => counts.get(String(k + 1).padStart(2, '0')) ?? null),
-        color: back === 0 ? THEME.base : tint(member ? member.color : KEVIN_COLOR, Math.min(0.7, 0.4 * back)),
-        dashed: back >= 2,
-      };
-    });
-    Charts.multiLine('chartAnios', MES_ABBR, datasets);
-
-    // Cumplimiento del año: enviados / vacantes de los meses cargados; 2024 y 2025 solo
-    // tienen el promedio anual del equipo (CUMPL_ANUAL).
-    const cumplDeAnio = (y) => {
-      const rows = CUMPL.filter(r => r.mes.startsWith(y + '-'));
-      const tot = rows.reduce((a, r) => a + (r.total || 0), 0);
-      if (tot) return fmtPct(pct(rows.reduce((a, r) => a + (r.enviados || 0), 0), tot));
-      return !member && CUMPL_ANUAL[y] != null ? fmtPct(CUMPL_ANUAL[y]) : '—';
-    };
-    tabla.innerHTML = `<thead><tr><th>Año</th><th>Altas</th><th>Sabores</th><th>Extremas</th><th>Prom./mes</th><th>Cumplimiento</th><th>vs. año ant.</th></tr></thead><tbody>` +
-      YEARS.slice().reverse().map(y => {
-        const rows = porAnio.get(y);
-        const mm = mesesDe(y);
-        const prev = String(+y - 1);
-        let varTxt = '—', varSub = '';
-        if (porAnio.has(prev)) {
-          const prevMeses = new Set(mesesDe(prev));
-          if (mm.every(m => prevMeses.has(m))) {
-            const mismos = new Set(mm);
-            const base = porAnio.get(prev).filter(r => mismos.has(r.mes.slice(5))).length;
-            const v = base ? rows.length / base - 1 : null;
-            if (v != null) {
-              varTxt = `${v >= 0 ? '▲ +' : '▼ '}${(v * 100).toFixed(1)}%`;
-              varSub = mm.length === 12 ? `vs. ${prev}` : `vs. ${rangoMeses(mm)} ${prev}`;
-            }
-          } else {
-            varSub = 'sin los mismos meses';
-          }
-        }
-        return `<tr>
-          <td class="anio">${y}<small>${rangoMeses(mm)}</small></td>
-          <td class="total">${fmtInt(rows.length)}</td>
-          <td>${fmtInt(rows.filter(r => r.marca === 'Sabores').length)}</td>
-          <td>${fmtInt(rows.filter(r => r.marca === 'Extremas').length)}</td>
-          <td>${fmtInt(Math.round(rows.length / Math.max(1, mm.length)))}</td>
-          <td>${cumplDeAnio(y)}</td>
-          <td class="var">${varTxt}${varSub ? `<small>${varSub}</small>` : ''}</td>
-        </tr>`;
-      }).join('') + '</tbody>';
-
-    const desc = document.getElementById('aniosDesc');
-    if (desc) desc.textContent = 'La variación compara los mismos meses del año anterior.' +
-      (YEARS.includes('2024') ? ' 2024 y Ene–Abr 2025 salen de la planilla de rotación.' : '') +
-      (!member ? ' Cumplimiento de 2024 y 2025: promedio anual del equipo.' : '');
-  }
-
-  // ---------- Piccola (apartado, solo panel general) ----------
-  // Marca aparte: viene como totales mensuales (crew + gerenciales) de la hoja
-  // "Rotacion" de Rotacion_mensual_Anual.xlsx, sin local ni selector, así que
-  // no suma en los KPIs ni en los gráficos de altas. Cerró en noviembre 2024.
-  const PICCOLA = DATA.piccola || [];
-  const PICCOLA_CIERRE = 'cerró en Nov 24';
-  function renderPiccola(months) {
-    if (member) return; // sección oculta para vistas por integrante
-    const desc = document.getElementById('piccolaDesc');
-    const wrap = document.getElementById('piccolaChartWrap');
-    if (!desc || !wrap) return;
-    const monthSet = new Set(months);
-    const rows = PICCOLA.filter(r => monthSet.has(r.mes));
-    const rango = PICCOLA.length
-      ? `${monthLabel(PICCOLA[0].mes)} a ${monthLabel(PICCOLA[PICCOLA.length - 1].mes)}`
-      : 'sin datos';
-    wrap.style.display = rows.length ? '' : 'none';
-    if (!rows.length) {
-      desc.textContent = `Sin datos en este período · Piccola solo tiene datos de ${rango} (${PICCOLA_CIERRE}; elegí Histórico o esos meses).`;
-      return;
-    }
-    const total = rows.reduce((a, r) => a + r.altas, 0);
-    desc.textContent = `${fmtInt(total)} altas en el período (crew + gerenciales) · no suman en Altas totales · sin desglose por local ni selector · datos de ${rango} · ${PICCOLA_CIERRE}`;
-    Charts.line('chartPiccola', rows.map(r => monthLabel(r.mes)), rows.map(r => r.altas), { color: col('blue') });
-  }
-
-  function renderPorSelector(months, altasF, allAltasF) {
-    // Ranking por volumen (todo el equipo): ya no se muestra como tarjeta,
-    // pero se usa para la insignia del hero y el orden de presentismo.
-    // .filter(Boolean): las altas de 2024 no tienen selector asignado.
-    const rankOrder = [...new Set(allAltasF.map(r => r.selector))]
-      .filter(Boolean)
-      .map(s => [s, allAltasF.filter(r => r.selector === s).length])
-      .sort((a, b) => b[1] - a[1]);
-    const rankNames = rankOrder.map(x => x[0]);
-    const isMe = (n) => memberSelectorSet && memberSelectorSet.has(n);
-    // Demora por selector (todo el equipo): menos días hábiles = mejor puesto.
-    // Solo selectores con dato de demora en el período.
-    const order2 = rankNames
-      .map(s => [s, allAltasF.filter(r => r.selector === s && r.demora != null)])
-      .filter(([, rows]) => rows.length)
-      .map(([s, rows]) => [s, demoraProm(rows)])
-      .sort((a, b) => a[1] - b[1]);
-    const maxDem = Math.max(1, ...order2.map(([, d]) => d));
-    document.getElementById('rankDemora').innerHTML = order2.map(([n, d], i) => `
-      <li class="${isMe(n) ? 'me' : ''}">
-        ${rankIdxHtml(i)}
-        <span class="name" style="${rankColorCss(i)}">${nombreSel(n)}</span>
-        <span class="bar-track"><span class="bar-fill" style="width:${d / maxDem * 100}%;background:${colorFor(n)};--d:${i * 70}ms"></span></span>
-        <span class="val" style="${rankColorCss(i)}">${fmtDias(d)}</span>
-      </li>`).join('') || '<li class="desc">Sin dato de demora en el período (desde dic 2026).</li>';
-
-    renderResumenSelector(months, allAltasF, rankNames, isMe);
-    renderPlazoPuesto(altasF);
-
-    return { rankVolumen: rankOrder, rankDemora: order2 };
-  }
-
-  // Plazo de demora por puesto (días hábiles de apertura a primer día).
-  function limitePlazo(puesto) {
-    const p = (puesto || '').toUpperCase();
-    return p.startsWith('GERENTE') ? 7 : p.startsWith('ENCARGADO') ? 5 : 3;
-  }
+  // ---------- Totales ----------
+  const limitePlazo = { Crew: 3, Encargado: 5, Gerente: 7 }; // días hábiles de apertura a primer día
   function grupoPuesto(puesto) {
     const p = (puesto || '').toUpperCase();
     return p.startsWith('GERENTE') ? 'Gerente' : p.startsWith('ENCARGADO') ? 'Encargado' : 'Crew';
   }
-  const conPlazo = (rows) => rows.filter(r => r.demora != null && r.puesto);
-  const fueraPlazo = (rows) => rows.filter(r => r.demora > limitePlazo(r.puesto));
-  const pctTxt = (n, d) => d ? fmtPct(pct(n, d)) : '—';
 
-  // Volumen en contexto (altas por semana y vacantes asignadas), vacantes sin
-  // cubrir, rechazo del zonal y fuera de plazo, por selector (todo el equipo).
-  function renderResumenSelector(months, allAltasF, rankNames, isMe) {
-    const el = document.getElementById('selResumen');
-    if (!el) return;
-    const cumF = DATA.cumplimiento.filter(r => months.includes(r.mes));
-    const rech = (DATA.rechazos || []).filter(r => months.includes(r.mes));
-    const hayRech = rech.length > 0;
-    // Solo los selectores activos: sin los que ya no están (EX_EQUIPO) ni quienes
-    // siguen en el equipo pero ya no seleccionan (NO_SELECTOR).
-    const NO_SELECTOR = new Set(['Agustin']);
-    const nombres = [...new Set([...rankNames, ...cumF.map(r => r.selector)])].filter(s => s && !EX_EQUIPO.has(s) && !NO_SELECTOR.has(s));
-    // El rechazo zonal existe solo en los meses con dato: se compara contra las altas de esos meses.
-    const mesesRech = new Set(rech.map(r => r.mes));
-    const filas = nombres.map(s => {
-      const altas = allAltasF.filter(r => r.selector === s);
-      const cum = cumF.filter(r => r.selector === s);
-      const vac = cum.reduce((a, r) => a + (r.total || 0), 0);
-      const env = cum.reduce((a, r) => a + (r.enviados || 0), 0);
-      const semanas = new Set(cum.map(r => `${r.mes}|${r.semana}`)).size;
-      const rz = rech.filter(r => r.selector === s).reduce((a, r) => a + (r.n || 0), 0);
-      const cp = conPlazo(altas);
-      const altasRech = altas.filter(r => mesesRech.has(r.mes)).length;
-      return { s, altas: altas.length, altasRech, vac, faltan: Math.max(0, vac - env), semanas, rz, cp: cp.length, fuera: fueraPlazo(cp).length };
-    }).filter(f => f.altas || f.vac).sort((a, b) => b.altas - a.altas);
-    const num = (x) => fmtInt(x);
-    const dec = (x) => x.toFixed(1).replace('.', ',');
-    const maxSem = Math.max(1, ...filas.map(f => f.semanas ? f.altas / f.semanas : 0));
-    // Promedio del equipo (marca vertical en cada barra) para comparar de un vistazo.
-    const sum = (k) => filas.reduce((a, f) => a + f[k], 0);
-    const eq = {
-      cub: pct(sum('vac') - sum('faltan'), sum('vac')),
-      rech: pct(sum('rz'), sum('rz') + sum('altasRech')),
-      fuera: pct(sum('fuera'), sum('cp')),
-      sem: sum('semanas') ? sum('altas') / sum('semanas') : 0,
-    };
-    // Barra simple: nombre, valor y barra (sin marcas ni textos extra).
-    const barra = (lbl, val, w, color) => `
-      <div class="sr-met">
-        <div class="sr-met-top"><span>${lbl}</span><b>${val}</b></div>
-        <div class="sr-track"><span class="sr-fill" style="width:${Math.max(0, Math.min(100, w))}%;background:${color}"></span></div>
-      </div>`;
-    el.innerHTML = filas.map((f, i) => {
-      const c = THEME.base;
-      const sem = f.semanas ? f.altas / f.semanas : 0;
-      const cub = pct(f.vac - f.faltan, f.vac);
-      const rech = pct(f.rz, f.rz + f.altasRech);
-      const fuera = pct(f.fuera, f.cp);
-      return `<div class="sr-card${isMe(f.s) ? ' me' : ''}" style="--c:${c};--i:${i}">
-        <div class="sr-head"><span class="sr-dot"></span><span class="sr-name">${nombreSel(f.s)}</span></div>
-        <div class="sr-big">${num(f.altas)}<small>altas</small></div>
-        <div class="sr-ctx">${f.vac ? `${num(f.vac)} vacantes · ${num(f.faltan)} sin cubrir` : 'Sin vacantes en el período'}</div>
-        ${barra('Altas por semana', f.semanas ? dec(sem) : '—', sem / maxSem * 100, THEME.base, f.semanas ? `${f.semanas} semanas con vacantes` : '', eq.sem / maxSem * 100, dec(eq.sem))}
-        ${barra('Cubiertas', f.vac ? fmtPct(cub) : '—', cub * 100, THEME.light, '', eq.cub * 100, fmtPct(eq.cub))}
-        ${barra('Rechazo zonal', hayRech && f.altasRech + f.rz ? fmtPct(rech) : '—', rech * 100, THEME.light, hayRech ? `${num(f.rz)} rechazos` : '', hayRech ? eq.rech * 100 : null, fmtPct(eq.rech))}
-        ${barra('Fuera de plazo', f.cp ? fmtPct(fuera) : '—', fuera * 100, THEME.base, f.cp ? `${num(f.fuera)} de ${num(f.cp)} altas` : '', f.cp ? eq.fuera * 100 : null, fmtPct(eq.fuera))}
-      </div>`;
-    }).join('') || '<p class="desc">Sin datos en el período.</p>';
-    const desc = document.getElementById('selResumenDesc');
-    if (desc) desc.textContent = 'Equipo activo · Rechazo zonal y fuera de plazo desde dic 2026'
-      + (hayRech ? '' : ' · sin dato de rechazos ni plazos antes de dic 2026');
-  }
-
-  function renderPlazoPuesto(altasF) {
-    const el = document.getElementById('plazoPuesto');
-    if (!el) return;
-    const cp = conPlazo(altasF);
-    if (!cp.length) { el.innerHTML = '<p class="desc">Sin dato de plazo en el período (desde dic 2026).</p>'; return; }
-    const grupos = ['Crew', 'Encargado', 'Gerente'].map(g => {
-      const rows = cp.filter(r => grupoPuesto(r.puesto) === g);
-      return { g, lim: limitePlazo(g), n: rows.length, fuera: fueraPlazo(rows).length, prom: demoraProm(rows) };
-    }).filter(x => x.n);
-    const tot = { n: cp.length, fuera: fueraPlazo(cp).length };
-    const fila = (titulo, sub, n, fuera) => {
-      const pf = pct(fuera, n) * 100, pe = 100 - pf;
-      return `<div class="pz-row">
-        <div class="pz-lbl"><b>${titulo}</b><span>${sub}</span></div>
-        <div class="pz-bar">
-          <span class="pz-ok" style="width:${pe}%">${pe >= 12 ? `${Math.round(pe)}% en plazo` : ''}</span>
-          <span class="pz-out" style="width:${pf}%">${pf >= 12 ? `${Math.round(pf)}% fuera` : ''}</span>
-        </div>
-        <div class="pz-val"><b>${fmtInt(fuera)}</b><span>de ${fmtInt(n)}</span></div>
-      </div>`;
-    };
-    el.innerHTML = `<div class="pz-hero"><b>${fmtPct(pct(tot.fuera, tot.n))}</b><span>de las altas del período llegó fuera de plazo (${fmtInt(tot.fuera)} de ${fmtInt(tot.n)})</span></div>`
-      + grupos.map(x => fila(x.g, `plazo ${x.lim} d · prom. ${fmtDias(x.prom)}`, x.n, x.fuera)).join('')
-      + `<div class="pz-leg"><span><i class="pz-ok"></i>En plazo</span><span><i class="pz-out"></i>Fuera de plazo</span></div>`;
-  }
-
-  function renderCumplimiento(months) {
-    const anual = cumplAnual(months);
-    if (anual) {
-      // 2024 / 2025: un solo número del año para todo el equipo.
-      const cumplDesc = document.getElementById('cumplDesc');
-      if (cumplDesc) cumplDesc.textContent = `${anual.anio}: ${fmtPct(anual.pct)} de cumplimiento promedio del equipo · sin detalle por mes ni por selector`;
-      Charts.line('chartCumplimientoMes', [anual.anio], [round1(anual.pct * 100)], { color: col('purple'), suffix: '%', insights: false });
-      document.getElementById('rankCumplimiento').innerHTML =
-        `<li class="rank-vacio"><span class="name">Sin detalle por selector en ${anual.anio}</span></li>`;
-      return [];
+  // Cuenta filas iguales: agrupar(altas, r => ({ mes, sel })) -> [{ mes, sel, n }]
+  function agrupar(filas, campos) {
+    const m = new Map();
+    for (const r of filas) {
+      const o = campos(r);
+      const k = Object.values(o).join('|');
+      if (!m.has(k)) m.set(k, { ...o, n: 0 });
+      m.get(k).n++;
     }
-    const cumMonths = activeCumMonths(months);
-
-    const rangeLabel = cumMonths.length
-      ? `${monthLabel(cumMonths[0])} a ${monthLabel(cumMonths[cumMonths.length - 1])}`
-      : 'sin datos';
-    const cumplDesc = document.getElementById('cumplDesc');
-    if (cumplDesc) cumplDesc.textContent = `Enviados vs. vacantes totales · datos disponibles solo para ${rangeLabel}`
-      + (VIVO.cumpl ? ` · desde ${monthLabel(VIVO.CUMPL_DESDE)}, en vivo de El Dojo` : '');
-
-    const cumF = CUMPL.filter(r => cumMonths.includes(r.mes));
-
-    const dataByMonth = cumMonths.map(m => {
-      const rows = cumF.filter(r => r.mes === m);
-      const env = rows.reduce((a, r) => a + (r.enviados || 0), 0);
-      const tot = rows.reduce((a, r) => a + (r.total || 0), 0);
-      return round1(pct(env, tot) * 100);
-    });
-    // Promedio marcado = total enviados / total vacantes del período: el
-    // mismo número que el KPI "Cumplimiento promedio" y el ranking de abajo.
-    const avg = round1(pct(cumF.reduce((a, r) => a + (r.enviados || 0), 0), cumF.reduce((a, r) => a + (r.total || 0), 0)) * 100);
-    // Peso de cada mes en el promedio = sus vacantes sobre las del período
-    const vacMes = cumMonths.map(m => cumF.filter(r => r.mes === m).reduce((a, r) => a + (r.total || 0), 0));
-    const vacTot = vacMes.reduce((a, n) => a + n, 0);
-    Charts.line('chartCumplimientoMes', cumMonths.map(monthLabel), dataByMonth, { color: col('purple'), suffix: '%', avg,
-      afterLabel: (i) => vacTot ? ` ${fmtInt(vacMes[i])} vacantes: el ${pctEntero(vacMes[i], vacTot)} de las del período` : '' });
-
-    // Ranking de cumplimiento: todo el equipo en el mismo rango de meses (ver
-    // comentario de allAltasF en render() — mismo criterio, para comparar
-    // contra el resto en vez de mostrar una sola fila cuando hay un
-    // integrante filtrado).
-    const allCumF = member ? DATA.cumplimiento.filter(r => cumMonths.includes(r.mes)) : cumF;
-    const selectores = [...new Set(allCumF.map(r => r.selector))];
-    const ranking = selectores.map(s => {
-      const rows = allCumF.filter(r => r.selector === s);
-      const env = rows.reduce((a, r) => a + (r.enviados || 0), 0);
-      const tot = rows.reduce((a, r) => a + (r.total || 0), 0);
-      return [s, pct(env, tot)];
-    }).sort((a, b) => b[1] - a[1]);
-
-    document.getElementById('rankCumplimiento').innerHTML = ranking.map(([n, p], i) => `
-      <li class="${memberSelectorSet && memberSelectorSet.has(n) ? 'me' : ''}">
-        ${rankIdxHtml(i)}
-        <span class="name" style="${rankColorCss(i)}">${nombreSel(n)}</span>
-        <span class="bar-track"><span class="bar-fill" style="width:${p * 100}%;background:${colorFor(n)};--d:${i * 70}ms"></span></span>
-        <span class="val" style="${rankColorCss(i)}">${fmtPct(p)}</span>
-      </li>`).join('');
-
-    return ranking;
+    return [...m.values()];
   }
 
-  // ---------- Toolbar ----------
-  function buildMonthsPicker() {
-    const el = document.getElementById('monthsPicker');
-    el.innerHTML = ALL_MONTHS.map(m => `<span class="m-chip${customSelected.has(m) ? ' sel' : ''}" data-m="${m}">${monthLabel(m)}</span>`).join('');
-    el.querySelectorAll('.m-chip').forEach(chip => {
-      chip.addEventListener('click', () => {
-        const m = chip.dataset.m;
-        if (customSelected.has(m)) { customSelected.delete(m); chip.classList.remove('sel'); }
-        else { customSelected.add(m); chip.classList.add('sel'); }
-        if (periodType === 'custom') render();
-      });
-    });
-  }
-
-  // Un botón por año con datos ("Todo 2025"), antes de "Meses específicos...".
-  // Se vuelve a armar cuando llegan los meses en vivo (puede aparecer un año nuevo).
-  function buildYearChips() {
-    document.querySelectorAll('#toolbar .chip[data-period^="anio:"]').forEach(b => b.remove());
-    const custom = document.querySelector('#toolbar .chip[data-period="custom"]');
-    for (const y of YEARS) {
-      const b = document.createElement('button');
-      b.className = 'chip' + (periodType === 'anio:' + y ? ' active' : '');
-      b.dataset.period = 'anio:' + y;
-      b.textContent = 'Todo ' + y;
-      custom.before(b);
+  // Se rearma cuando llegan los meses en vivo de El Dojo (vivo.js).
+  function armarTotales() {
+    const { altas, cumplimiento } = DATA;
+    const cumpl = new Map();
+    for (const r of cumplimiento) {
+      const k = `${r.mes}|${r.selector}`;
+      if (!cumpl.has(k)) cumpl.set(k, { mes: r.mes, sel: r.selector, env: 0, tot: 0, sem: new Set() });
+      const o = cumpl.get(k);
+      o.env += r.enviados || 0;
+      o.tot += r.total || 0;
+      o.sem.add(r.semana);
     }
+    D = {
+      altas: agrupar(altas, (r) => ({ mes: r.mes, sel: r.selector || '', marca: r.marca })),
+      zonas: agrupar(altas.filter((r) => r.local), (r) => ({ mes: r.mes, zona: window.ZONAS.zonaFor(r.local) })), // ene/feb 2024 vienen sin local
+      zonales: agrupar(altas.filter((r) => r.zonal), (r) => ({ mes: r.mes, sel: r.selector || '', marca: r.marca, nombre: r.zonal })),
+      locales: agrupar(altas.filter((r) => r.local), (r) => ({ mes: r.mes, sel: r.selector || '', marca: r.marca, nombre: r.local })),
+      cumpl: [...cumpl.values()].map((o) => ({ ...o, sem: o.sem.size })),
+      // Una fila por alta con dato de demora. El plazo necesita además el puesto.
+      demora: altas.filter((r) => r.demora != null).map((r) => {
+        const puesto = grupoPuesto(r.puesto);
+        return { mes: r.mes, sel: r.selector || '', puesto, dias: r.demora, conPlazo: r.puesto ? 1 : 0, fuera: r.puesto && r.demora > limitePlazo[puesto] ? 1 : 0 };
+      }),
+      rechazos: (DATA.rechazos || []).map((r) => ({ mes: r.mes, sel: r.selector, n: r.n || 0 })),
+    };
+    // Meses de las altas y los del cumplimiento: el mes en curso puede tener
+    // vacantes antes de la primera alta.
+    D.meses = sinRepetir(D.altas.concat(D.cumpl).map((r) => r.mes)).sort();
   }
 
-  function initToolbar() {
-    const toolbar = document.getElementById('toolbar');
-    toolbar.addEventListener('click', (e) => {
-      const chip = e.target.closest('.chip[data-period]');
-      if (!chip) return;
-      toolbar.querySelectorAll('.chip[data-period]').forEach(c => c.classList.remove('active'));
-      chip.classList.add('active');
-      periodType = chip.dataset.period;
-      document.getElementById('monthsPicker').classList.toggle('open', periodType === 'custom');
-      if (periodType === 'custom' && customSelected.size === 0) {
-        ALL_MONTHS.slice(-6).forEach(m => customSelected.add(m));
-        document.querySelectorAll('#monthsPicker .m-chip').forEach(c => {
-          if (customSelected.has(c.dataset.m)) c.classList.add('sel');
-        });
+  const misMeses = () => {
+    if (general()) return D.meses;
+    const s = new Set(mios(D.altas).concat(mios(D.cumpl)).map((r) => r.mes));
+    return D.meses.filter((m) => s.has(m));
+  };
+  const misAnios = () => sinRepetir(misMeses().map(anioDe)).sort().reverse();
+
+  // ---------- Período ----------
+  function periodos() {
+    const n = misMeses().length;
+    // Los que ya no seleccionan no tienen datos del mes en curso.
+    const alDia = misMeses().at(-1) === D.meses.at(-1);
+    const cortos = [['1', alDia ? 'Mes actual' : 'Último mes'], ['3', '3 meses'], ['6', '6 meses'], ['12', '12 meses']].filter(([k]) => general() || +k <= n);
+    const anios = misAnios().length > 1 ? misAnios().map((a) => [a, a]) : [];
+    const todo = general() ? [['todo', 'Histórico']] : cortos.some(([k]) => +k === n) ? [] : [['todo', 'Todo']];
+    return [...cortos, ...anios, ...todo, ['elegir', 'Elegir meses']];
+  }
+  function periodoInicial() {
+    const ps = periodos().map(([k]) => k);
+    return ps.includes('12') ? '12' : ps.includes('todo') ? 'todo' : String(misMeses().length);
+  }
+  function mesesActivos() {
+    const todos = misMeses();
+    if (periodo === 'todo') return todos;
+    if (periodo === 'elegir') return todos.filter((m) => elegidos.has(m));
+    if (periodo.length === 4) return todos.filter((m) => anioDe(m) === periodo);
+    return todos.slice(-periodo);
+  }
+  const anioAntes = (m) => `${anioDe(m) - 1}${m.slice(4)}`;
+  // Sin huecos contra los meses que tienen datos de este integrante.
+  function seguidos(ms) {
+    const todos = misMeses();
+    return todos.indexOf(ms.at(-1)) - todos.indexOf(ms[0]) === ms.length - 1;
+  }
+  function rango(ms) {
+    if (ms.length === 1) return mesTxt(ms[0]);
+    if (ms.length === 12 && ms[0].endsWith('-01') && ms[11].endsWith('-12') && anioDe(ms[0]) === anioDe(ms[11])) return anioDe(ms[0]);
+    return seguidos(ms) ? `${mesTxt(ms[0])} a ${mesTxt(ms.at(-1))}` : `${ms.length} meses elegidos`;
+  }
+  // Mismo período del año anterior, solo si están todos esos meses. Hasta abril
+  // de 2025 las altas no tienen selector: a un integrante no se lo compara contra
+  // esos meses (daría un aumento que no existe).
+  function mesesAntes(ms, conDato = misMeses()) {
+    const p = ms.map(anioAntes);
+    return p.every((m) => conDato.includes(m)) ? p : null;
+  }
+  // Sin color de "bien/mal": más altas no es mejor.
+  const flecha = (act, ant) => `<b>${act >= ant ? '▲' : '▼'} ${dec(Math.abs(act / ant - 1) * 100)}%</b>`;
+  const contra = (act, ant, ms) => (ms && ant ? `${flecha(act, ant)} vs ${seguidos(ms) ? rango(ms) : 'un año antes'}` : '');
+  // Los últimos n meses del calendario hasta el final del período.
+  function ultimos(ms, n) {
+    const i = D.meses.indexOf(ms.at(-1));
+    return D.meses.slice(Math.max(0, i - n + 1), i + 1);
+  }
+
+  // ---------- Cálculos ----------
+  const cumplDe = (filas) => pct(sumar(filas, 'env'), sumar(filas, 'tot'));
+  const cumplMes = (m) => cumplDe(mios(D.cumpl).filter((r) => r.mes === m));
+
+  // Cumplimiento del período. Si no hay meses en común con los datos de
+  // cumplimiento se usa todo lo disponible, en vez de quedar vacío.
+  function cumplimiento(ms) {
+    const anio = anioDe(ms[0]);
+    const conDato = sinRepetir(mios(D.cumpl).map((r) => r.mes)).sort();
+    const comunes = conDato.filter((m) => ms.includes(m));
+    if (general() && CUMPL_ANUAL[anio] && !comunes.length && ms.every((m) => anioDe(m) === anio)) {
+      return { p: CUMPL_ANUAL[anio], anual: anio, meses: [] };
+    }
+    const meses = comunes.length ? comunes : conDato;
+    const filas = enMeses(mios(D.cumpl), meses);
+    return { p: cumplDe(filas), env: sumar(filas, 'env'), tot: sumar(filas, 'tot'), meses };
+  }
+  const rankingCumpl = (meses) => {
+    const filas = enMeses(D.cumpl, meses);
+    return sinRepetir(filas.map((r) => r.sel)).map((sel) => [sel, cumplDe(filas.filter((r) => r.sel === sel))]).sort((a, b) => b[1] - a[1]);
+  };
+  const demoraProm = (filas) => sumar(filas, 'dias') / filas.length;
+  const rankingDemora = (ms) => {
+    const filas = enMeses(D.demora, ms).filter((r) => r.sel);
+    return sinRepetir(filas.map((r) => r.sel)).map((sel) => [sel, demoraProm(filas.filter((r) => r.sel === sel))]).sort((a, b) => a[1] - b[1]);
+  };
+  const puesto = (ranking) => {
+    const i = general() || miembro().sels.length > 1 ? -1 : ranking.findIndex(([sel]) => soyYo(sel));
+    return i < 0 ? '' : `<b>${i + 1}° en el ranking</b>`;
+  };
+
+  // Números de un selector en el período. El rechazo zonal se compara contra
+  // las altas de los meses que tienen rechazos cargados.
+  function resumen(filtro, ms) {
+    const de = (filas) => enMeses(filas, ms).filter((r) => filtro(r.sel));
+    const conRechazos = new Set(enMeses(D.rechazos, ms).map((r) => r.mes));
+    const altas = de(D.altas), cumpl = de(D.cumpl), demora = de(D.demora), rech = sumar(de(D.rechazos), 'n');
+    const altasRech = sumar(altas.filter((r) => conRechazos.has(r.mes)), 'n');
+    const conPlazo = sumar(demora, 'conPlazo'), fuera = sumar(demora, 'fuera');
+    const faltan = sinRepetir(cumpl.map((r) => r.sel)).reduce((a, sel) => {
+      const f = cumpl.filter((r) => r.sel === sel);
+      return a + Math.max(0, sumar(f, 'tot') - sumar(f, 'env'));
+    }, 0);
+    const vac = sumar(cumpl, 'tot');
+    return {
+      altas: sumar(altas, 'n'), vac, faltan, semanas: sumar(cumpl, 'sem'),
+      dias: demora.length ? demoraProm(demora) : null,
+      conPlazo, fuera, rech,
+      pCubiertas: vac ? pct(vac - faltan, vac) : null,
+      pFuera: conPlazo ? fuera / conPlazo : null,
+      pRech: conRechazos.size && rech + altasRech ? rech / (rech + altasRech) : null,
+    };
+  }
+  // Selectores activos con altas o vacantes en el período (uno mismo, primero).
+  function activos(ms) {
+    return sinRepetir(enMeses(D.altas.concat(D.cumpl), ms).map((r) => r.sel))
+      .filter((sel) => sel && !EX_EQUIPO.includes(sel) && (!NO_SELECTOR.includes(sel) || soyYo(sel)))
+      .map((sel) => ({ sel, ...resumen((s) => s === sel, ms) }))
+      .filter((p) => p.altas || p.vac)
+      .sort((a, b) => soyYo(b.sel) - soyYo(a.sel) || b.altas - a.altas);
+  }
+
+  // ---------- Piezas ----------
+  const icono = (id, clase = '') => `<svg class="ico ${clase}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
+  const titulo = (t, chico = '') => `<div class="tit"><h2>${t}</h2>${chico ? `<small>${chico}</small>` : ''}</div>`;
+  const nota = (t) => `<p class="nota">${t}</p>`;
+
+  // Anillo de porcentaje; al 100% se llena y lleva tilde.
+  function anillo(p, t = 44) {
+    const c = t / 2, r = c - 4, largo = 2 * Math.PI * r, lleno = p >= 0.9995, grueso = t > 30 ? 4 : 3;
+    return `<svg class="anillo${lleno ? ' lleno' : ''}" width="${t}" height="${t}" viewBox="0 0 ${t} ${t}" stroke-width="${grueso}" role="img" aria-label="${pctTxt(p)}">
+      <circle class="base" cx="${c}" cy="${c}" r="${r}"/>
+      ${p > 0 ? `<circle class="arco" cx="${c}" cy="${c}" r="${r}" stroke-dasharray="${largo * p} ${largo}" transform="rotate(-90 ${c} ${c})"/>` : ''}
+      ${lleno ? `<path d="M${t * 0.35} ${t * 0.51}l${t * 0.11} ${t * 0.11} ${t * 0.2}-${t * 0.22}"/>`
+        : t > 40 ? `<text x="${c}" y="${c + 4.5}">${Math.round(p * 100)}</text>` : ''}</svg>`;
+  }
+  // Mini barras de los últimos 8 meses (los del período van con color).
+  function tira(ms, valor, fmt = ent) {
+    const meses = ultimos(ms, 8), v = meses.map(valor), max = Math.max(...v, 1e-9);
+    return `<div class="tira">${meses.map((m, i) => `<span class="${ms.includes(m) ? 'en' : ''}${i === meses.length - 1 ? ' ult' : ''}" data-t="${mesTxt(m)}|${v[i] ? fmt(v[i]) : 'sin dato'}"><i style="--h:${v[i] / max * 100}%"></i>${inicial(m)}</span>`).join('')}</div>`;
+  }
+  // filas: [nombre, valor, clase del nombre, clase de la fila]
+  function barras(filas, fmt = ent, tope) {
+    const max = tope || Math.max(...filas.map((f) => f[1]), 1e-9);
+    return `<ul class="barras">${filas.map(([n, v, cn = '', cf = '']) => `<li class="${cf}"><p><span class="${cn}">${esc(n)}</span><b>${fmt(v)}</b></p><div class="riel"><i style="width:${v / max * 100}%"></i></div></li>`).join('')}</ul>`;
+  }
+  const medida = (n, txt, ancho) => `<div><p>${n}<b>${txt}</b></p><div class="riel"><i class="luz" style="width:${Math.min(1, ancho || 0) * 100}%"></i></div></div>`;
+  const medidaPct = (n, p) => medida(n, p == null ? 'S/D' : pctTxt(p), p);
+  const tabla = (abrir, cols, filas) => `<details><summary>${abrir}</summary><div class="corre"><table><tr>${cols.map((c) => `<th>${c}</th>`).join('')}</tr>${filas.map((f) => `<tr>${f.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div></details>`;
+
+  // ---------- Gráfico de líneas (SVG, con cruz y globo) ----------
+  // g: { x: [etiquetas], fmt, pct?, nombres?, series: [{ nombre, datos, clase }] }
+  const graficos = new Map();
+  function escala(max) {
+    const p = 10 ** Math.floor(Math.log10(max));
+    const paso = Math.max(1, [0.25, 0.5, 1, 2, 2.5, 5].find((k) => max / (k * p) <= 4) * p);
+    return { paso, tope: Math.ceil(max / paso) * paso };
+  }
+  function dibujar(id) {
+    const svg = $(id), g = graficos.get(id);
+    if (!svg || !g || !svg.clientWidth) return;
+    const W = svg.clientWidth, H = svg.clientHeight, izq = 44, der = g.nombres ? 58 : 26, arr = 18, aba = 28, n = g.x.length;
+    const { paso, tope } = g.pct ? { paso: 0.25, tope: 1 } : escala(Math.max(1, ...g.series.flatMap((s) => s.datos).filter((v) => v != null)) * 1.05);
+    const X = (i) => (n > 1 ? izq + (W - izq - der) * i / (n - 1) : (izq + W - der) / 2);
+    const Y = (v) => H - aba - (H - arr - aba) * v / tope;
+    let o = '';
+    for (let v = 0; v <= tope + 1e-9; v += paso) o += `<path class="guia" d="M${izq} ${Y(v)}H${W - der}"/><text x="${izq - 9}" y="${Y(v) + 4}" text-anchor="end">${g.pct ? `${Math.round(v * 100)}%` : ent(v)}</text>`;
+    const cada = Math.ceil(n / Math.max(2, Math.floor((W - izq - der) / 54)));
+    g.x.forEach((t, i) => { if ((n - 1 - i) % cada === 0) o += `<text x="${X(i)}" y="${H - 7}" text-anchor="middle">${t}</text>`; });
+    const finales = [];
+    for (const s of g.series) {
+      const p = s.datos.map((v, i) => (v == null ? null : [X(i), Y(v)])).filter(Boolean);
+      if (!p.length) continue;
+      const d = `M${p.map((a) => a.map((z) => z.toFixed(1)).join(' ')).join('L')}`;
+      const fin = p.at(-1);
+      if (s.clase === 'viva') o += `${p.length > 1 ? `<path d="${d}L${fin[0]} ${Y(0)}L${p[0][0]} ${Y(0)}Z" fill="url(#g-area)"/>` : ''}<path class="halo" d="${d}"/>`;
+      o += `<path class="linea ${s.clase}" d="${d}"/><circle class="punto ${s.clase}" cx="${fin[0]}" cy="${fin[1]}" r="5"/>`;
+      if (g.nombres) finales.push({ s, x: fin[0], y: fin[1] + 4 });
+      else {
+        const baja = p.length > 1 && fin[1] - p.at(-2)[1] > 12 && fin[1] + 24 < H - aba;
+        o += `<text class="fuerte" x="${fin[0] - 2}" y="${baja ? fin[1] + 22 : Math.max(13, fin[1] - 13)}" text-anchor="${n > 1 ? 'end' : 'middle'}">${g.fmt(s.datos.filter((v) => v != null).at(-1))}</text>`;
       }
-      render();
+    }
+    // Nombres al final de cada línea, sin pisarse.
+    finales.sort((a, b) => a.y - b.y).forEach((f, i) => {
+      const arriba = finales.slice(0, i).filter((z) => Math.abs(z.x - f.x) < 50).at(-1);
+      if (arriba) f.y = Math.max(f.y, arriba.y + 16);
+      o += `<text class="borde${f.s.clase === 'viva' ? ' fuerte' : ''}" x="${f.x + 11}" y="${f.y}">${f.s.nombre}</text>`;
     });
-    document.querySelector('#toolbar .chip[data-period="12"]').classList.add('active');
+    svg.innerHTML = `${o}<g class="cruz"></g>`;
+    svg.onpointermove = (ev) => {
+      const i = Math.max(0, Math.min(n - 1, Math.round((ev.clientX - svg.getBoundingClientRect().left - izq) / ((W - izq - der) / Math.max(1, n - 1)))));
+      const con = g.series.filter((s) => s.datos[i] != null);
+      svg.querySelector('.cruz').innerHTML = `<path d="M${X(i)} ${arr}V${H - aba}"/>${con.map((s) => `<circle class="punto ${s.clase}" cx="${X(i)}" cy="${Y(s.datos[i])}" r="5"/>`).join('')}`;
+      globo(ev, g.nombres ? `${g.x[i]}${con.map((s) => `<br>${s.nombre}: <strong>${g.fmt(s.datos[i])}</strong>`).join('')}` : `<b>${con.length ? g.fmt(con[0].datos[i]) : 'S/D'}</b>${g.x[i]}`);
+    };
+    svg.onpointerleave = () => { svg.querySelector('.cruz').innerHTML = ''; $('globo').classList.remove('ver'); };
+  }
+  const alCambiar = new ResizeObserver((es) => es.forEach((e) => dibujar(e.target.id)));
+  function graficar(id, g) {
+    graficos.set(id, g);
+    alCambiar.observe($(id));
+    dibujar(id);
+  }
+  function globo(ev, html) {
+    const t = $('globo');
+    t.innerHTML = html;
+    t.classList.add('ver');
+    t.style.left = `${Math.min(innerWidth - t.offsetWidth - 8, Math.max(8, ev.clientX + 14))}px`;
+    t.style.top = `${Math.max(8, ev.clientY - t.offsetHeight - 12)}px`;
   }
 
-  // Las tarjetas aparecen (fade + subida) a medida que entran en pantalla.
-  // Las barras de los rankings esperan a que su tarjeta sea visible para
-  // crecer (ver .sr en styles.css).
-  function initScrollReveal() {
-    if (!('IntersectionObserver' in window) || reduceMotion) return;
-    const io = new IntersectionObserver((entries) => entries.forEach((e) => {
-      if (!e.isIntersecting) return;
-      e.target.classList.add('sr-in');
-      io.unobserve(e.target);
-    }), { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
-    document.querySelectorAll('#mainContent .card, #kpis').forEach((el) => {
-      el.classList.add('sr');
-      io.observe(el);
-    });
+  // ---------- Pantallas ----------
+  const VER = {
+    altas(ms) {
+      const misAltas = mios(D.altas), act = enMeses(misAltas, ms);
+      const prev = mesesAntes(ms), ant = prev ? enMeses(misAltas, prev) : [];
+      const total = sumar(act, 'n'), c = cumplimiento(ms), yo = resumen(esMio, ms), ps = activos(ms);
+      const delMes = (m, marca) => sumar(misAltas.filter((r) => r.mes === m && (!marca || r.marca === marca)), 'n');
+      const tarjeta = (id, nombre, aro, num, sub, pie, clase = '') => `<article class="t ${clase}"><div class="cab">${icono(id)}${aro}</div><h3>${nombre}</h3><p class="num">${num}</p><p class="sub">${sub}</p>${pie}</article>`;
+      const marca = (k) => {
+        const n = sumar(act.filter((r) => r.marca === k), 'n'), a = sumar(ant.filter((r) => r.marca === k), 'n');
+        return tarjeta(MARCAS[k].icono, MARCAS[k].nombre, anillo(pct(n, total)), ent(n),
+          [`${pctTxt(pct(n, total))} del total`, contra(n, a, prev)].filter(Boolean).join('<br>'), tira(ms, (m) => delMes(m, k)));
+      };
+      const enPlazo = yo.pFuera == null ? null : 1 - yo.pFuera;
+      const demoraMes = (m) => { const f = mios(D.demora).filter((r) => r.mes === m); return f.length ? demoraProm(f) : 0; };
+      // Sin cubrir: en el panel general cuenta solo al equipo activo.
+      const vac = general() ? sumar(ps, 'vac') : yo.vac, faltan = general() ? sumar(ps, 'faltan') : yo.faltan;
+      const mejorar = [
+        ['Fuera de plazo', yo.pFuera, `${ent(yo.fuera)} de ${ent(yo.conPlazo)} altas`],
+        ['Rechazo del zonal', yo.pRech, `${ent(yo.rech)} rechazos`],
+        ['Vacantes sin cubrir', vac ? faltan / vac : null, `${ent(faltan)} de ${ent(vac)}${general() ? ' del equipo actual' : ''}`],
+      ];
+      $('v-altas').innerHTML = `<div class="grid k5">
+        ${tarjeta('altas', 'Altas totales', '', ent(total), contra(total, sumar(ant, 'n'), prev) || rango(ms), tira(ms, (m) => delMes(m)), 'luz')}
+        ${marca('Sabores')}${marca('Extremas')}
+        ${tarjeta('cumpl', 'Cumplimiento', anillo(c.p), pctTxt(c.p), c.anual ? 'Promedio anual, sin detalle por mes' : [`${ent(c.env)} de ${ent(c.tot)} vacantes cubiertas`, puesto(rankingCumpl(c.meses))].filter(Boolean).join('<br>'), tira(ms, cumplMes, pctTxt))}
+        ${tarjeta('demora', 'Demora promedio', enPlazo == null ? '' : anillo(enPlazo), yo.dias == null ? 'S/D' : `${dec(yo.dias)}<small>días</small>`,
+          yo.dias == null ? `Hay dato desde ${DETALLE_DESDE}` : [enPlazo == null ? 'Días hábiles' : `${pctTxt(enPlazo)} entró en plazo`, puesto(rankingDemora(ms)) || `desde ${DETALLE_DESDE}`].join('<br>'), tira(ms, demoraMes, (v) => `${dec(v)} días`))}
+      </div>
+      <div class="grid k21">
+        <article class="t">${titulo('Altas por mes', ms.length > 1 ? rango(ms) : 'últimos 12 meses')}<svg class="grafico" id="g-altas" role="img" aria-label="Altas por mes"></svg>
+          ${tabla('Ver tabla', ['Mes', 'Altas', 'Sabores', 'Extremas'], ms.map((m) => [mesTxt(m), ent(delMes(m)), ent(delMes(m, 'Sabores')), ent(delMes(m, 'Extremas'))]))}</article>
+        <article class="t">${titulo('Equipo', 'vacantes cubiertas')}${ps.length ? `<ul class="lista">${ps.map((p) => `<li class="${paleta(p.sel)}${soyYo(p.sel) ? ' yo' : ''}">${cara(p.sel, 'ch')}<div><b>${esc(nombreDe(p.sel))}</b><small>${ent(p.altas)} altas</small></div>${p.vac ? anillo(p.pCubiertas, 50) : ''}</li>`).join('')}</ul>` : nota('El equipo actual no tiene altas en este período.')}</article>
+      </div>
+      <div class="sec"><h2>Para mejorar</h2><small>Plazos y rechazos tienen dato desde ${DETALLE_DESDE}</small></div>
+      <div class="grid k3">${mejorar.map(([n, p, sub]) => `<article class="t mejorar"><div class="cab"><div><h3>${n}</h3><small>${p == null ? 'Sin dato en el período' : sub}</small></div><b>${p == null ? 'S/D' : pctTxt(p)}</b></div><div class="riel"><i class="luz" style="width:${(p || 0) * 100}%"></i></div></article>`).join('')}</div>`;
+      const meses = ms.length > 1 ? ms : misMeses().slice(-12);
+      graficar('g-altas', { x: meses.map(mesTxt), fmt: ent, series: [{ datos: meses.map((m) => delMes(m)), clase: 'viva' }] });
+    },
+
+    // Solo panel general. Qué zona es cada local: zonas.js (lo comparte con el
+    // mapa 3D de la azotea). Mapa de calor contra el mín/máx de las 4 zonas.
+    zonas(ms) {
+      const MAPA = {
+        norte: { nombre: 'Zona Norte', x: 185, y: 92, d: 'M145,15 L250,8 L330,50 L300,95 L355,130 L340,165 L295,145 L250,180 L200,150 L160,180 L120,145 L95,130 L100,70 Z' },
+        capital: { nombre: 'Capital Federal', x: 322, y: 198, d: 'M250,180 L295,145 L340,165 L355,130 L410,175 L385,210 L385,245 L350,270 L330,235 L300,255 L270,230 Z' },
+        oeste: { nombre: 'Zona Oeste', x: 165, y: 300, d: 'M95,130 L120,145 L160,180 L200,150 L250,180 L270,230 L240,270 L280,310 L250,350 L290,390 L260,420 L250,460 L215,420 L175,445 L130,400 L150,350 L95,330 L110,280 L55,250 L70,200 L30,165 L60,110 L95,130 Z' },
+        sur: { nombre: 'Zona Sur', x: 362, y: 335, d: 'M270,230 L300,255 L330,235 L350,270 L385,245 L385,210 L440,235 L470,290 L460,345 L410,330 L420,380 L370,420 L330,400 L300,440 L250,460 L260,420 L290,390 L250,350 L280,310 L240,270 Z' },
+      };
+      const act = enMeses(D.zonas, ms), prev = mesesAntes(ms, D.zonas.map((r) => r.mes)), ant = prev ? enMeses(D.zonas, prev) : [];
+      const cuenta = (filas, z) => sumar(filas.filter((r) => r.zona === z), 'n');
+      const total = sumar(act, 'n'), zonas = Object.keys(MAPA), v = zonas.map((z) => cuenta(act, z));
+      const min = Math.min(...v), max = Math.max(...v), calor = (n) => (max > min ? (n - min) / (max - min) : max > 0 ? 1 : 0);
+      const filas = zonas.map((z) => [MAPA[z].nombre, cuenta(act, z), z]).sort((a, b) => b[1] - a[1]).concat([['Otros, fuera de zona', cuenta(act, 'otros'), 'otros']]);
+      $('v-zonas').innerHTML = `<div class="grid k12">
+        <article class="t">${titulo('Dónde entran las altas', rango(ms))}<svg class="mapa" viewBox="20 0 460 470" role="img" aria-label="Mapa de zonas: Norte, Oeste, Sur y Capital Federal">
+          ${zonas.map((z, i) => `<path d="${MAPA[z].d}" style="--calor:${Math.round(calor(v[i]) * 100)}%" data-t="${MAPA[z].nombre}|${ent(v[i])} altas"/>`).join('')}
+          ${zonas.map((z, i) => `<g class="${calor(v[i]) > 0.45 ? 'oscuro' : ''}"><text x="${MAPA[z].x}" y="${MAPA[z].y}">${MAPA[z].nombre}</text><text class="n" x="${MAPA[z].x}" y="${MAPA[z].y + 24}">${ent(v[i])}</text></g>`).join('')}
+        </svg><small>Más claro, más altas.</small></article>
+        <article class="t">${titulo('Peso de cada zona', `${ent(total)} altas con local`)}<ul class="lista">${filas.map(([n, x, z]) => `<li>${anillo(pct(x, total), 54)}<div><b>${n}</b><small>${contra(x, cuenta(ant, z), prev) || `${pctTxt(pct(x, total))} del total`}</small></div><b class="grande">${ent(x)}</b></li>`).join('')}</ul>
+          ${nota('El anillo es el % del total. Otros suma La Plata, Mar del Plata, Rosario, Zárate y demás. Las altas de enero y febrero de 2024 no tienen local.')}</article>
+      </div>`;
+    },
+
+    ranking(ms) {
+      const top = (filas, marca) => {
+        const m = new Map();
+        for (const r of enMeses(mios(filas), ms)) if (r.marca === marca) m.set(r.nombre, (m.get(r.nombre) || 0) + r.n);
+        return [...m].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([n, v]) => [capital(n), v]);
+      };
+      const lista = (t, filas) => `<article class="t">${titulo(t)}${filas.length ? barras(filas) : nota('Sin altas con este dato en el período.')}</article>`;
+      $('v-ranking').innerHTML = Object.keys(MARCAS).map((k) => `<div class="sec marca"><h2>${icono(MARCAS[k].icono, 'ch')}${MARCAS[k].nombre}</h2><small>${rango(ms)}</small></div>
+        <div class="grid k2">${lista('Zonales con más altas', top(D.zonales, k))}${lista('Locales con más altas', top(D.locales, k))}</div>`).join('');
+    },
+
+    equipo(ms) {
+      const ps = activos(ms), c = cumplimiento(ms), ult = ultimos(ms, 7);
+      const porSemana = (p) => (p.semanas ? p.altas / p.semanas : 0), maxSem = Math.max(1, ...ps.map(porSemana));
+      const fila = ([sel, v]) => {
+        const ex = EX_EQUIPO.includes(sel);
+        return [nombreDe(sel) + (ex ? ' (ya no está)' : ''), v, ex ? 'ex' : '', `${paleta(sel)}${soyYo(sel) ? ' yo' : ''}`];
+      };
+      const dial = (sel) => `<div class="tira dial">${ult.map((m, i) => {
+        const f = D.cumpl.filter((r) => r.mes === m && r.sel === sel);
+        return `<span class="${i === ult.length - 1 ? 'ult' : ''}" data-t="${mesTxt(m)}|${f.length ? `${pctTxt(cumplDe(f))} cubierto` : 'sin vacantes'}">${anillo(f.length ? cumplDe(f) : 0, 26)}${inicial(m)}</span>`;
+      }).join('')}</div>`;
+      const plazos = enMeses(mios(D.demora), ms), puestos = Object.keys(limitePlazo).map((g) => {
+        const f = plazos.filter((r) => r.puesto === g && r.conPlazo);
+        return { g, n: f.length, fuera: sumar(f, 'fuera') };
+      }).filter((x) => x.n);
+      const demoras = rankingDemora(ms), sinDetalle = nota(`Hay dato desde ${DETALLE_DESDE}.`);
+      const mesesC = c.meses.length > 1 ? c.meses : sinRepetir(mios(D.cumpl).map((r) => r.mes)).sort();
+      $('v-equipo').innerHTML = `${ps.length ? `<div class="grid ${ps.length > 4 ? 'k5' : 'k4'}">${ps.map((p) => `<article class="t luz ${paleta(p.sel)}">
+          <div class="cab">${cara(p.sel, '')}<div><h3>${esc(nombreDe(p.sel))}</h3><small>${ent(p.vac)} vacantes</small></div>${p.vac ? anillo(p.pCubiertas, 50) : ''}</div>
+          <p class="num">${ent(p.altas)}<small>altas</small></p>${dial(p.sel)}
+          <div class="medidas">${medida('Altas por semana', p.semanas ? dec(porSemana(p)) : 'S/D', porSemana(p) / maxSem)}${medidaPct(`Cubiertas${p.faltan ? `, faltan ${ent(p.faltan)}` : ''}`, p.pCubiertas)}${medidaPct('Rechazo zonal', p.pRech)}${medidaPct('Fuera de plazo', p.pFuera)}</div>
+        </article>`).join('')}</div>${nota(`Cada círculo es un mes: se llena cuando cubrió el 100% de sus vacantes. Rechazo zonal y fuera de plazo tienen dato desde ${DETALLE_DESDE}.`)}` : `<article class="t solo">${nota('El equipo actual no tiene altas en este período.')}</article>`}
+      <div class="grid k2">
+        <article class="t">${titulo('Cumplimiento por mes', 'enviados sobre vacantes')}<svg class="grafico" id="g-cumpl" role="img" aria-label="Cumplimiento por mes"></svg>
+          ${tabla('Ver tabla', ['Mes', 'Enviados', 'Vacantes', 'Cumplimiento'], mesesC.map((m) => { const f = mios(D.cumpl).filter((r) => r.mes === m); return [mesTxt(m), ent(sumar(f, 'env')), ent(sumar(f, 'tot')), pctTxt(cumplDe(f))]; }))}</article>
+        <article class="t">${titulo('Ranking de cumplimiento', c.anual || rango(c.meses))}${c.anual ? `<p>En ${c.anual} solo hay promedio anual del equipo: <b>${pctTxt(c.p)}</b>.</p>` : barras(rankingCumpl(c.meses).map(fila), pctTxt, 1)}</article>
+      </div>
+      <div class="grid k2">
+        <article class="t">${titulo('Demora por selector', 'días hábiles, menos es mejor')}${demoras.length ? barras(demoras.map(fila), (v) => `${dec(v)} días`) : sinDetalle}</article>
+        <article class="t">${titulo('Fuera de plazo por puesto', general() ? '' : 'solo sus altas')}${puestos.length ? `<div class="medidas amplias">${puestos.map((x) => medidaPct(`${x.g}, hasta ${limitePlazo[x.g]} días (${ent(x.fuera)} de ${ent(x.n)})`, x.fuera / x.n)).join('')}</div>` : sinDetalle}</article>
+      </div>`;
+      graficar('g-cumpl', { x: mesesC.map(mesTxt), pct: true, fmt: pctTxt, series: [{ datos: mesesC.map(cumplMes), clase: 'viva' }] });
+    },
+
+    // Años completos, no depende del período. La variación compara solo los
+    // mismos meses del año anterior, así un año en curso no va contra 12 meses.
+    anios() {
+      const anios = misAnios(), filas = mios(D.altas), MM = MES.map((_, i) => String(i + 1).padStart(2, '0'));
+      const altas = (a, marca, mm) => sumar(filas.filter((r) => anioDe(r.mes) === a && (!marca || r.marca === marca) && (!mm || mm.includes(r.mes.slice(5)))), 'n');
+      const mesesDe = (a) => MM.filter((m) => filas.some((r) => r.mes === `${a}-${m}`));
+      const tramo = (mm) => (mm.length === 1 ? MES[+mm[0] - 1] : `${MES[+mm[0] - 1]} a ${MES[+mm.at(-1) - 1]}`);
+      const variacion = (a) => {
+        const ant = String(a - 1), mm = mesesDe(a);
+        if (!anios.includes(ant)) return 'Primer año con datos';
+        if (!mm.length || !mm.every((m) => mesesDe(ant).includes(m))) return `Sin los mismos meses en ${ant}`;
+        return `${flecha(altas(a), altas(ant, null, mm))} vs ${mm.length === 12 ? '' : `${tramo(mm)} `}${ant}`;
+      };
+      const cumpl = (a) => {
+        const f = mios(D.cumpl).filter((r) => anioDe(r.mes) === a);
+        return sumar(f, 'tot') ? cumplDe(f) : general() && CUMPL_ANUAL[a] ? CUMPL_ANUAL[a] : null;
+      };
+      const pic = general() ? DATA.piccola || [] : [];
+      $('v-anios').innerHTML = `<div class="grid k${Math.min(4, Math.max(2, anios.length))}">${anios.map((a, i) => {
+        const mm = mesesDe(a), c = cumpl(a);
+        return `<article class="t anio${i ? '' : ' luz'}"><div class="cab"><div><h3>${a}</h3><small>${mm.length === 12 || !mm.length ? '' : `${tramo(mm)}, `}${ent(altas(a) / Math.max(1, mm.length))} por mes</small></div>${c == null ? '' : anillo(c, 54)}</div>
+          <p class="num">${ent(altas(a))}<small>altas</small></p><p class="sub">${variacion(a)}<br>${c == null ? 'Sin dato de cumplimiento' : `${pctTxt(c)} de cumplimiento`}</p></article>`;
+      }).join('')}</div>
+      <div class="grid k21">
+        <article class="t">${titulo('Mes a mes, año contra año')}<svg class="grafico" id="g-anios" role="img" aria-label="Altas por mes de cada año"></svg>
+          ${tabla('Ver tabla', ['Mes', ...anios], MES.map((m, i) => [m, ...anios.map((a) => (mesesDe(a).includes(MM[i]) ? ent(altas(a, null, [MM[i]])) : ''))]))}</article>
+        <article class="t">${titulo('Por marca')}<div class="corre"><table class="marcas"><tr><th>Año</th><th>Sabores</th><th>Extremas</th></tr>${anios.map((a) => `<tr><td><b>${a}</b></td>${Object.keys(MARCAS).map((k) => `<td>${ent(altas(a, k))}<small>${pctTxt(pct(altas(a, k), altas(a)))}</small></td>`).join('')}</tr>`).join('')}</table></div>
+          ${pic.length ? `${nota(`Piccola va aparte: ${ent(sumar(pic, 'altas'))} altas de ${mesTxt(pic[0].mes)} a ${mesTxt(pic.at(-1).mes)}, cerró en Nov 24. No tiene local ni selector.`)}${tabla('Ver Piccola por mes', ['Mes', 'Altas'], pic.map((r) => [mesTxt(r.mes), ent(r.altas)]))}` : ''}
+          ${general() ? nota('2024 y Ene a Abr 2025 salen de la planilla de rotación. El cumplimiento de 2024 y 2025 es el promedio anual del equipo.') : ''}</article>
+      </div>`;
+      const clases = ['viva', 'hace1', 'hace2', 'hace3'];
+      graficar('g-anios', { x: MES, fmt: ent, nombres: true, series: anios.map((a, i) => ({ nombre: a, clase: clases[Math.min(i, 3)], datos: MM.map((m) => (mesesDe(a).includes(m) ? altas(a, null, [m]) : null)) })).reverse() });
+    },
+
+    // Promedio de sus evaluaciones (competencias.js).
+    perfil() {
+      const cats = window.COMPETENCIAS_CATEGORIAS.map((c) => c.label), notas = window.COMPETENCIAS_PROMEDIO(quien), prom = window.COMPETENCIAS_GENERAL(quien), persona = window.COMPETENCIAS_DATA[quien].nombre;
+      const cx = 230, cy = 180, R = 125;
+      const punto = (i, r) => { const a = -Math.PI / 2 + i * 2 * Math.PI / cats.length; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; };
+      const poligono = (radio) => cats.map((_, i) => punto(i, radio(i)).map((z) => z.toFixed(1)).join(',')).join(' ');
+      const rotulo = (t, i) => {
+        const [x, y] = punto(i, 140), w = t.split(' '), lineas = t.length > 15 ? [w.slice(0, -1).join(' '), w.at(-1)] : [t];
+        const lado = Math.abs(x - cx) < 8 ? 'middle' : x > cx ? 'start' : 'end';
+        return lineas.map((l, j) => `<text x="${x}" y="${y + 4 + (j - (lineas.length - 1) / 2) * 15}" text-anchor="${lado}">${l}</text>`).join('');
+      };
+      const max = Math.max(...notas), min = Math.min(...notas);
+      const con = (v) => { const l = cats.filter((_, i) => notas[i] === v); return (l.length > 1 ? `${l.slice(0, -1).join(', ')} y ${l.at(-1)}` : l[0]).toLowerCase(); };
+      $('v-perfil').innerHTML = `<div class="grid k12">
+        <article class="t luz"><div class="cab">${`<img class="cara" src="${miembro().cara}" alt="">`}<div><h3>${esc(persona)}</h3><small>Promedio de sus evaluaciones, de 0 a 10</small></div><b class="general">${dec(prom)}</b></div>
+          <svg class="radar" viewBox="0 0 460 360" role="img" aria-label="Perfil de competencias">${[2, 4, 6, 8, 10].map((n) => `<polygon class="guia" points="${poligono(() => n * R / 10)}"/>`).join('')}${cats.map((_, i) => `<path class="guia" d="M${cx},${cy}L${punto(i, R)}"/>`).join('')}
+            <polygon class="forma" points="${poligono((i) => notas[i] * R / 10)}"/>${notas.map((n, i) => { const [x, y] = punto(i, n * R / 10); return `<circle class="punto viva" cx="${x}" cy="${y}" r="5" data-t="${cats[i]}|${dec(n)}"/>`; }).join('')}${cats.map(rotulo).join('')}</svg></article>
+        <article class="t">${titulo('De más alta a más baja')}${barras(cats.map((c, i) => [c, notas[i]]).sort((a, b) => b[1] - a[1]), (v) => dec(v), 10)}
+          ${nota(`${esc(persona.split(' ')[0])} tiene un perfil ${max - min <= 2.5 ? 'bastante parejo' : 'con matices bien marcados'}: se destaca en ${con(max)} y tiene más margen para crecer en ${con(min)}.`)}</article>
+      </div>`;
+    },
+  };
+
+  // ---------- Pintar ----------
+  // Las zonas y la comparación por año son del panel general; los años también
+  // aparecen en el de un integrante cuando tiene datos de más de uno.
+  function disponible(p) {
+    if (p === 'zonas') return general();
+    if (p === 'anios') return misAnios().length > 1;
+    if (p === 'perfil') return !!(window.COMPETENCIAS_DATA && window.COMPETENCIAS_DATA[quien]);
+    return !!PANTALLAS[p];
   }
 
-  buildMonthsPicker();
-  buildYearChips();
-  initToolbar();
-  render();
-  renderAnios();
-  initScrollReveal();
-  // Meses en vivo de El Dojo (vivo.js): se rearman meses, botones de año y gráficos.
-  if (window.DatosVivos) window.DatosVivos.listo.then((est) => {
-    if (!est.cumpl && !est.altas) return;
-    aplicarDatos();
-    buildMonthsPicker();
-    buildYearChips();
-    render();
-    renderAnios();
+  function pintarMeses() {
+    const caja = $('meses');
+    caja.hidden = periodo !== 'elegir' || $('periodos').hidden;
+    if (caja.hidden) return;
+    caja.innerHTML = misAnios().map((a) => `<div><b>${a}</b>${misMeses().filter((m) => anioDe(m) === a).map((m) => `<button type="button" data-m="${m}" aria-pressed="${elegidos.has(m)}" aria-label="${mesTxt(m)}">${MES[+m.slice(5) - 1]}</button>`).join('')}</div>`).join('');
+  }
+
+  function pintar() {
+    const yo = miembro(), hay = misMeses().length > 0;
+    document.body.className = `pal p-${quien}`;
+    document.title = `${general() ? 'Altas de personal' : yo.nombre} · Dashboard`;
+    // Color y fondo para la transición de portal al volver (transition.js).
+    const hero = document.querySelector('.hero');
+    hero.dataset.color = yo.color;
+    hero.style.setProperty('--tortuga-bg', `url('${yo.tortuga}')`);
+
+    if (!disponible(pantalla)) pantalla = 'altas';
+    if (!periodos().some(([k]) => k === periodo)) periodo = periodoInicial();
+    if (periodo === 'elegir' && !misMeses().some((m) => elegidos.has(m))) elegidos = new Set(misMeses().slice(-6));
+
+    document.querySelectorAll('#quien button').forEach((b) => {
+      const activo = b.dataset.quien === quien;
+      b.setAttribute('aria-pressed', activo);
+      if (activo) $('quien').scrollLeft = b.offsetLeft - $('quien').offsetLeft - 60;
+    });
+    document.querySelectorAll('nav button').forEach((b) => {
+      b.hidden = !disponible(b.dataset.p);
+      if (b.dataset.p === pantalla) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    document.querySelector('nav .yo img').src = yo.cara;
+    $('titulo').textContent = PANTALLAS[pantalla].nombre;
+    const conPeriodo = hay && pantalla !== 'anios' && pantalla !== 'perfil';
+    $('periodos').hidden = $('busca').hidden = !conPeriodo;
+    $('periodos').innerHTML = periodos().map(([k, n]) => `<button type="button" data-per="${k}" aria-pressed="${k === periodo}">${n}</button>`).join('');
+    pintarMeses();
+
+    document.querySelectorAll('.vista').forEach((s) => {
+      const activa = s.id === `v-${pantalla}`;
+      if (!activa) s.innerHTML = '';
+      s.classList.toggle('on', activa);
+    });
+    if (hay || pantalla === 'perfil') VER[pantalla](mesesActivos());
+    else $('v-altas').innerHTML = `<article class="t solo"><h2>Sin datos disponibles</h2><p>Todavía no hay altas ni cumplimiento a nombre de ${yo.nombre}. Cuando se registren, aparecen acá solos.</p></article>`;
+    buscar();
+    pintarFuente();
+  }
+
+  function pintarFuente() {
+    const v = window.DatosVivos ? window.DatosVivos.estado : {};
+    const vivo = v.altas ? `Desde ${mesTxt(v.ALTAS_DESDE)}, altas en vivo de El Dojo (vacantes en COMUNICADO).`
+      : vivoListo ? 'El Dojo no respondió: faltan los meses en vivo. Recargá la página para reintentar.' : '';
+    const cumpl = v.cumpl ? ` Cumplimiento en vivo desde ${mesTxt(v.CUMPL_DESDE)}.` : '';
+    $('fuente').textContent = `Fuente: ${DATA.fuente}. ${vivo}${cumpl}`;
+  }
+
+  // Buscador: altas de un local o zonal en el período.
+  function buscar() {
+    const q = norm($('q').value.trim()), lista = $('resultados');
+    lista.hidden = q.length < 2 || $('busca').hidden;
+    if (lista.hidden) return;
+    const ms = mesesActivos(), total = new Map();
+    for (const [tipo, filas] of [['Zonal', D.zonales], ['Local', D.locales]]) {
+      for (const r of enMeses(mios(filas), ms)) {
+        if (!norm(r.nombre).includes(q)) continue;
+        const k = `${tipo}|${r.marca}|${r.nombre}`;
+        if (!total.has(k)) total.set(k, { tipo, marca: r.marca, nombre: r.nombre, n: 0 });
+        total.get(k).n += r.n;
+      }
+    }
+    lista.innerHTML = [...total.values()].sort((a, b) => b.n - a.n).slice(0, 6)
+      .map((r) => `<li><div><b>${esc(capital(r.nombre))}</b><small>${r.tipo} de ${MARCAS[r.marca] ? MARCAS[r.marca].nombre : esc(r.marca)}</small></div><b>${ent(r.n)} altas</b></li>`).join('')
+      || '<li>No hay locales ni zonales con ese nombre en el período.</li>';
+  }
+
+  // ---------- Navegación ----------
+  function leerDireccion() {
+    const m = new URLSearchParams(location.search).get('miembro'), p = location.hash.slice(1);
+    quien = Object.hasOwn(EQUIPO, m || '') ? m : 'kevin';
+    pantalla = Object.hasOwn(PANTALLAS, p) ? p : 'altas';
+  }
+  function ir(aQuien, aPantalla) {
+    const cambia = aQuien !== quien;
+    history.pushState(null, '', `${location.pathname}${aQuien === 'kevin' ? '' : `?miembro=${aQuien}`}#${aPantalla}`);
+    mostrar(cambia);
+  }
+  function mostrar(suave) {
+    const f = () => {
+      const antes = quien;
+      leerDireccion();
+      // Al cambiar de integrante se mantiene el período elegido a mano, si lo tiene.
+      if (quien !== antes && !(tocoPeriodo && periodos().some(([k]) => k === periodo && k !== 'elegir'))) {
+        tocoPeriodo = false;
+        periodo = periodoInicial();
+      }
+      pintar();
+    };
+    if (suave && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(f);
+    else f();
+  }
+
+  document.querySelector('nav').insertAdjacentHTML('beforeend', Object.entries(PANTALLAS).map(([k, p]) => `<button type="button" data-p="${k}" class="${p.icono ? '' : 'yo'}">${p.icono ? `<svg viewBox="0 0 24 24" aria-hidden="true">${p.icono}</svg>` : '<img alt="">'}${p.nombre}</button>`).join(''));
+  $('quien').innerHTML = Object.entries(EQUIPO).map(([k, e]) => `<button type="button" class="pal p-${k}" data-quien="${k}"><img src="${e.cara}" alt="">${e.chapa || e.nombre}</button>`).join('');
+
+  $('quien').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.dataset.quien === quien) return;
+    // El fondo se carga antes, para que el cambio de color no muestre un hueco.
+    const fondo = new Image();
+    fondo.onload = fondo.onerror = () => ir(b.dataset.quien, pantalla);
+    fondo.src = `images/fondo-${b.dataset.quien}.jpg`;
+  });
+  document.querySelector('nav').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    ir(quien, b.dataset.p);
+    scrollTo(0, 0);
+  });
+  $('periodos').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    periodo = b.dataset.per;
+    tocoPeriodo = true;
+    const x = $('periodos').scrollLeft;
+    pintar();
+    $('periodos').scrollLeft = x;
+    $('periodos').querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+  });
+  $('meses').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const m = b.dataset.m;
+    if (!elegidos.has(m)) elegidos.add(m);
+    else if (mesesActivos().length > 1) elegidos.delete(m); // siempre queda uno
+    pintar();
+    $('meses').querySelector(`[data-m="${m}"]`).focus({ preventScroll: true });
+  });
+  $('q').addEventListener('input', buscar);
+  $('q').addEventListener('focus', buscar);
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#busca')) $('resultados').hidden = true; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('resultados').hidden = true; });
+  document.addEventListener('pointerover', (e) => {
+    const con = e.target.closest('[data-t]');
+    if (con) { const [que, cuanto] = con.dataset.t.split('|'); globo(e, `<b>${esc(cuanto)}</b>${esc(que)}`); }
+    else if (!e.target.closest('.grafico')) $('globo').classList.remove('ver');
+  });
+  window.addEventListener('popstate', () => mostrar(new URLSearchParams(location.search).get('miembro') !== (quien === 'kevin' ? null : quien)));
+
+  armarTotales();
+  leerDireccion();
+  periodo = periodoInicial();
+  pintar();
+  // Meses en vivo de El Dojo (vivo.js): se rearman los totales y la pantalla.
+  if (window.DatosVivos) window.DatosVivos.listo.then((v) => {
+    vivoListo = true;
+    if (!v.cumpl && !v.altas) { pintarFuente(); return; }
+    armarTotales();
+    if (!tocoPeriodo) periodo = periodoInicial();
+    pintar();
   });
 })();
